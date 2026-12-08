@@ -16,8 +16,8 @@ checkPaths:
   - src/data/**
   - src/research/workspace/data-evidence-adapter.ts
   - test/**
-lastReviewedAt: 2026-12-07
-lastReviewedCommit: 90295e750057370beb230e74933b67706247e22d
+lastReviewedAt: 2026-12-08
+lastReviewedCommit: 7768147fafa6e687effdc3c81d2e04a934393e22
 ---
 
 # 原子数据运行时目标架构
@@ -364,7 +364,7 @@ operation 要求独立 artifact directory，按 file/total-byte/runtime limits �
 任意 URL、redirect 和旧脚本假设的独立 attachment endpoint。文件按不可信 public-submission
 bytes 处理，不做 malware scan、打开、OCR、text extraction、stance、法律或证据判断。
 
-`google-patents.patents`（`download-pdf`、`fetch-details`、`search`）将 Google Patents 能力统一收口为单一“网页主路径优先 + 可选限量 API 兜底”的原子 connector：`search` 默认直接拉起本机 Chrome/Edge/Chromium `--headless=new --dump-dom` 渲染公开检索页（临时 `--user-data-dir` 仅用于避免与桌面浏览器 profile 锁冲突）；`fetch-details` 与 `download-pdf` 默认直接 HTTP GET 公开 `/patent/<ID>/<lang>` 解析 schema.org microdata（平衡标签提取嵌套说明书并剔除 `google-src-text`）与 `citation_pdf_url`，并从精确 `https://patentimages.storage.googleapis.com` 下载后执行 `%PDF-`/`%%EOF` 与 `pdf-lib` 结构校验及事务写盘。默认 `provider="auto"` 下，若遇到无本地浏览器、`/sorry/` 流量验证或公开页缺失，仅当配置了可选 `SEARCHAPI_API_KEY`（`Authorization: Bearer`）或 `SERPAPI_API_KEY`（安全校验后注入脱敏 `api_key` `query-param`）时才自动切换到对应限量网关，未配置时明确阻断（绝不绕过反爬）；显式 `provider="web"` 绝不调用付费 API。同时 `@tiangong-ai/cli/data`（`src/data/sdk.ts`）直接导出进程内调用入口。
+`google-patents.patents`（`download-pdf`、`fetch-details`、`search`）将 Google Patents 能力统一收口为单一“网页主路径优先 + 可选限量 API 兜底”的原子 connector：`search` 默认直接拉起本机 Chrome/Edge/Chromium `--headless=new --dump-dom` 渲染公开检索页（临时 `--user-data-dir` 仅用于避免与桌面浏览器 profile 锁冲突）；`fetch-details` 与 `download-pdf` 默认直接 HTTP GET 公开 `/patent/<ID>/<lang>` 解析 schema.org microdata（平衡标签提取嵌套说明书并剔除 `google-src-text` 与 `<template>`）与 `citation_pdf_url`，并从精确 `https://patentimages.storage.googleapis.com` 下载后执行 `%PDF-`/`%%EOF` 与 `pdf-lib` 结构校验及事务写盘。当 `fetch-details` 使用 `renderMode="browser"` 且 Polymer Shadow DOM 省略了权利要求或请求的正文说明时，会在同一边界内补充一次公开 HTML microdata 查询以补全缺失字段（离线或受限时保留浏览器结果并附带告警）；当 `search` 渲染的 Polymer 页面停留在激活的 `<paper-spinner active>` 且后台 `/xhr/query` 未落盘时，统一识别为受限状态 `rate-limited`（`reasonCode=search-xhr-incomplete`）。默认 `provider="auto"` 下，若遇到无本地浏览器、`/sorry/` 与 HTTP `503` `Sorry...` 流量验证、SPA 未渲染完成或公开页缺失，仅当配置了可选 `SEARCHAPI_API_KEY`（`Authorization: Bearer`）或 `SERPAPI_API_KEY`（安全校验后注入脱敏 `api_key` `query-param`）时才自动切换到对应限量网关，未配置时明确阻断（绝不绕过反爬）；显式 `provider="web"` 绝不调用付费 API。同时 `@tiangong-ai/cli/data`（`src/data/sdk.ts`）直接导出进程内调用入口。
 
 二十一个已注册 capability 的默认 static doctor 均完全离线；其中十六个允许执行，五个
 provider live gate 失败的 capability 稳定报告 suspended/blocked：GDELT DOC、两个
@@ -411,8 +411,7 @@ bin（包括 0）与 provider 的 `toparts` 代表文章；坏 bin 保留其余�
 
 HTTP 成功码不等于取得业务数据。公共 HTTP 层识别已观察到的 HTML `Request Rejected`
 gateway 响应，返回 `provider-response-invalid` 和 `reasonCode=provider-request-rejected`，
-不输出原始拦截页、support ID 或伪造来源记录。该识别不是通用网页真实性证明；解除
-provider 的访问拒绝仍需独立的真实正向复测。
+同时识别公开页在 HTTP `503` 下返回的防自动化流量验证页（如 Google `Sorry...` 页面）并返回 `rate-limited`（`userActionRequired=true`、`reasonCode=provider-traffic-challenge`），不输出原始拦截页、support ID 或伪造来源记录；普通非验证性质的 `5xx` 仍保留为可重试的 `provider-response-invalid`。该识别不是通用网页真实性证明；解除 provider 的访问拒绝仍需独立的真实正向复测。
 
 声明 `artifactOutput` 的 operation 仍以 `DataRunResult` 返回机器结果，但二进制内容只写入
 调用方显式选择的目录。业务输出只能引用安全单段相对文件名、SHA-256 和字节数；manifest

@@ -14,9 +14,24 @@ const CHALLENGE_INDICATORS = [
   /\/sorry\//i,
   /unusual traffic from your computer network/i,
   /our systems have detected unusual traffic/i,
+  /computer or network may be sending automated queries/i,
+  /support\.google\.com\/websearch\/answer\/86640/i,
   /id=["']captcha-form["']/i,
   /class=["'][^"']*g-recaptcha/i,
+  /<title\b[^>]*>\s*Sorry\.\.\.\s*<\/title>[\s\S]{0,1500}We're sorry\.\.\./i,
 ];
+
+export function stripTemplateElements(html: string): string {
+  let output = html;
+  const templatePattern = /<template(?=[\s>])[^>]*>/gi;
+  let template: RegExpExecArray | null;
+  while ((template = templatePattern.exec(output)) !== null) {
+    const endIdx = findMatchingCloseTagEnd(output, template.index + template[0].length, "template");
+    output = `${output.slice(0, template.index)} ${endIdx === null ? "" : output.slice(endIdx)}`;
+    templatePattern.lastIndex = template.index;
+  }
+  return output;
+}
 
 export function assertNotGoogleTrafficChallenge(html: string): void {
   const sample = html.slice(0, 65_536);
@@ -94,22 +109,40 @@ function extractBalancedElementInners(
 }
 
 function extractSectionContent(html: string, itemprop: string): string {
-  const sectionInner =
-    extractBalancedElementInner(
+  const candidates: Array<{ openPattern: RegExp; tagName: string }> = [
+    {
+      openPattern: new RegExp(`<section\\b[^>]*\\bitemprop=["']${itemprop}["'][^>]*>`, "i"),
+      tagName: "section",
+    },
+    {
+      openPattern: new RegExp(`<section\\b[^>]*\\bid=["']${itemprop}["'][^>]*>`, "i"),
+      tagName: "section",
+    },
+    {
+      openPattern: new RegExp(`<patent-text\\b[^>]*\\bname=["']${itemprop}["'][^>]*>`, "i"),
+      tagName: "patent-text",
+    },
+  ];
+  for (const candidate of candidates) {
+    const sectionInner = extractBalancedElementInner(
       html,
-      new RegExp(`<section\\b[^>]*\\bitemprop=["']${itemprop}["'][^>]*>`, "i"),
-      "section",
-    ) ?? "";
-  if (!sectionInner) return "";
-  const contentDiv = extractBalancedElementInner(
-    sectionInner,
-    /<div\b[^>]*\bitemprop=["']content["'][^>]*>/i,
-    "div",
-  );
-  if (contentDiv !== null) return contentDiv;
-  return sectionInner
-    .replace(/<h2\b[\s\S]*?<\/h2>/gi, " ")
-    .replace(/<aside\b[\s\S]*?<\/aside>/gi, " ");
+      candidate.openPattern,
+      candidate.tagName,
+    );
+    if (!sectionInner) continue;
+    const contentDiv = extractBalancedElementInner(
+      sectionInner,
+      /<div\b[^>]*\bitemprop=["']content["'][^>]*>/i,
+      "div",
+    );
+    const extracted =
+      contentDiv ??
+      sectionInner
+        .replace(/<h2\b[\s\S]*?<\/h2>/gi, " ")
+        .replace(/<aside\b[\s\S]*?<\/aside>/gi, " ");
+    if (extracted.trim().length > 0) return extracted;
+  }
+  return "";
 }
 
 export function parseGooglePatentsSearchDom(
@@ -124,13 +157,7 @@ export function parseGooglePatentsSearchDom(
   assertNotGoogleTrafficChallenge(html);
 
   // Unstamped Polymer templates contain both result and empty-state markup.
-  const templatePattern = /<template(?=[\s>])[^>]*>/gi;
-  let template: RegExpExecArray | null;
-  while ((template = templatePattern.exec(html)) !== null) {
-    const endIdx = findMatchingCloseTagEnd(html, template.index + template[0].length, "template");
-    html = `${html.slice(0, template.index)} ${endIdx === null ? "" : html.slice(endIdx)}`;
-    templatePattern.lastIndex = template.index;
-  }
+  html = stripTemplateElements(html);
 
   const items = [...html.matchAll(/<search-result-item\b[\s\S]*?<\/search-result-item>/gi)];
   const records: NormalizedPatentSearchRecord[] = [];
@@ -256,6 +283,23 @@ export function parseGooglePatentsSearchDom(
     totalResults = 0;
   }
 
+  if (
+    records.length === 0 &&
+    totalResults === null &&
+    items.length === 0 &&
+    /<paper-spinner\b[^>]*\bactive(?:\s|=|>)/i.test(html)
+  ) {
+    throw new DataRuntimeError(
+      "rate-limited",
+      "Google Patents search remained stuck on an active loading spinner; the background /xhr/query request likely hit an HTTP 503 traffic verification challenge or failed to settle.",
+      {
+        retryable: true,
+        userActionRequired: true,
+        details: { reasonCode: "search-xhr-incomplete" },
+      },
+    );
+  }
+
   if (records.length === 0 && (totalResults !== 0 || items.length > 0)) {
     throw new DataRuntimeError(
       "provider-response-invalid",
@@ -281,6 +325,7 @@ export function parseGooglePatentDetailHtml(
   },
 ): NormalizedPatentDetails {
   assertNotGoogleTrafficChallenge(html);
+  html = stripTemplateElements(html);
 
   const isPatentPage =
     /<meta\b[^>]*name=["']DC\.title["']/i.test(html) ||

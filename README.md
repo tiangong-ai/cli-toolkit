@@ -12,8 +12,8 @@ checkPaths:
   - package.json
   - bin/**
   - src/**
-lastReviewedAt: 2026-10-20
-lastReviewedCommit: fee12538aca7bc35f8dfb0da3bbd7d5836a61124
+lastReviewedAt: 2026-12-08
+lastReviewedCommit: 7768147fafa6e687effdc3c81d2e04a934393e22
 ---
 
 # Tiangong AI CLI
