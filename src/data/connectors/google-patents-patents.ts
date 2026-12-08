@@ -602,11 +602,53 @@ export function createGooglePatentsConnector(
       sourcePrefix: "web:details",
     });
 
-    const patent = parseGooglePatentDetailHtml(fetched.html, input.normalizedId, {
+    const observations: DataSourceObservation[] = [fetched.observation];
+    const warnings: string[] = [];
+    let patent = parseGooglePatentDetailHtml(fetched.html, input.normalizedId, {
       includeDescription: input.includeDescription,
       maxDescriptionChars: input.maxDescriptionChars,
       htmlSha256: sha256Bytes(fetched.bytes),
     });
+
+    const missingBrowserClaims = patent.claims.length === 0;
+    const missingBrowserDescription =
+      input.includeDescription && patent.description.status !== "available";
+
+    if (input.renderMode === "browser" && (missingBrowserClaims || missingBrowserDescription)) {
+      try {
+        const httpFetched = await fetchPatentPageHtml({
+          normalizedId: input.normalizedId,
+          renderMode: "http",
+          renderWaitMs: input.renderWaitMs,
+          context: input.context,
+          sourcePrefix: "web:details:http-supplement",
+        });
+        const httpPatent = parseGooglePatentDetailHtml(httpFetched.html, input.normalizedId, {
+          includeDescription: input.includeDescription,
+          maxDescriptionChars: input.maxDescriptionChars,
+          htmlSha256: sha256Bytes(httpFetched.bytes),
+        });
+        const claimsSupplemented = missingBrowserClaims && httpPatent.claims.length > 0;
+        const descriptionSupplemented =
+          missingBrowserDescription && httpPatent.description.status === "available";
+        if (claimsSupplemented || descriptionSupplemented) {
+          observations.push(httpFetched.observation);
+          patent = {
+            ...patent,
+            ...(claimsSupplemented ? { claims: httpPatent.claims } : {}),
+            ...(descriptionSupplemented ? { description: httpPatent.description } : {}),
+          };
+          warnings.push(
+            "Browser DOM omitted Polymer Shadow DOM claims or description; supplemented missing fields from public HTML microdata.",
+          );
+        }
+      } catch (error) {
+        const reason = error instanceof DataRuntimeError ? error.code : "web-error";
+        warnings.push(
+          `Browser DOM omitted claims or description, and supplementary public HTML microdata fetch failed (${reason}).`,
+        );
+      }
+    }
 
     return {
       status: "success",
@@ -622,14 +664,14 @@ export function createGooglePatentsConnector(
       },
       summary: {
         recordCount: 1,
-        pageCount: 1,
+        pageCount: observations.length,
         chunkCount: 0,
         truncated: patent.description.truncated,
         completeness: "complete",
       },
-      warnings: [],
+      warnings,
       errors: [],
-      observations: [fetched.observation],
+      observations,
     };
   }
 

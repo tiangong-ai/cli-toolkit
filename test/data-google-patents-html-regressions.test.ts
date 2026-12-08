@@ -173,4 +173,72 @@ describe("Google Patents real HTML structure regressions", () => {
     assert.equal((result.data as { adapter: string }).adapter, "searchapi");
     assert.match(result.warnings[0]!, /provider-response-invalid.*searchapi/);
   });
+
+  it("classifies Google 503 Sorry HTML and stuck active search spinners as rate-limited", async () => {
+    const sorry503Html =
+      '<html><head><title>Sorry...</title></head><body><h1>We\'re sorry...</h1><p>... but your computer or network may be sending automated queries. See <a href="https://support.google.com/websearch/answer/86640">Google Help</a>.</p></body></html>';
+    assert.throws(
+      () => parseGooglePatentsSearchDom(sorry503Html, 1, "en"),
+      (error: unknown) =>
+        error instanceof DataRuntimeError &&
+        error.code === "rate-limited" &&
+        error.options.userActionRequired === true,
+    );
+
+    const stuckSpinnerHtml =
+      '<html><head><title>(lithium hydroxide) - Google Patents</title></head><body><search-results><paper-spinner class="style-scope search-results" active=""></paper-spinner></search-results></body></html>';
+    assert.throws(
+      () => parseGooglePatentsSearchDom(stuckSpinnerHtml, 1, "en"),
+      (error: unknown) =>
+        error instanceof DataRuntimeError &&
+        error.code === "rate-limited" &&
+        error.options.userActionRequired === true &&
+        error.options.details?.reasonCode === "search-xhr-incomplete",
+    );
+
+    const connector = createGooglePatentsConnector({
+      renderDom: async () => ({ html: stuckSpinnerHtml, bytes: Buffer.from(stuckSpinnerHtml) }),
+    });
+    const fallbackResult = await executeDataRun(
+      {
+        schemaVersion: "tiangong.data.run-request.v1",
+        capabilityId: "google-patents.patents",
+        capabilityVersion: "1.0.0",
+        operationId: "search",
+        operationVersion: "1.0.0",
+        input: { query: "lithium hydroxide" },
+      },
+      {
+        registry: createDataRegistry([connector]),
+        environment: { SEARCHAPI_API_KEY: "fixture-search-key" },
+        fetchImpl: (async () =>
+          Response.json({
+            search_information: { total_results: 0 },
+            organic_results: [],
+          })) as typeof fetch,
+      },
+    );
+    assert.equal(fallbackResult.status, "success");
+    assert.equal((fallbackResult.data as { adapter: string }).adapter, "searchapi");
+    assert.match(fallbackResult.warnings[0] ?? "", /rate-limited.*searchapi/);
+  });
+
+  it("strips unstamped templates and extracts claims from Polymer fallback sections", () => {
+    const polymerHtml = `<html><head><meta name="DC.title" content="Polymer patent"></head>
+      <body>
+        <template><section itemprop="claims"><claim num="0099"><claim-text>99. Template noise.</claim-text></claim></section></template>
+        <patent-text name="claims">
+          <div class="claim" num="0001"><div class="claim-text">1. Extracted from patent-text.</div></div>
+        </patent-text>
+        <section id="description"><h2>Description</h2><div class="description-paragraph">Fallback body text.</div></section>
+      </body></html>`;
+    const parsed = parseGooglePatentDetailHtml(polymerHtml, normalizePatentId("US8956424B2"), {
+      includeDescription: true,
+      maxDescriptionChars: 20_000,
+      htmlSha256: "0".repeat(64),
+    });
+    assert.deepEqual(parsed.claims, ["1. Extracted from patent-text."]);
+    assert.equal(parsed.description.status, "available");
+    assert.match(parsed.description.text ?? "", /Fallback body text\./);
+  });
 });

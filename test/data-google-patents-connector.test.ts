@@ -480,7 +480,102 @@ describe("unified google-patents.patents connector", () => {
       "not_requested",
     );
 
-    // 3. Auto fallback to SerpAPI with description_link partial preservation
+    // 3. Browser renderMode supplements missing Polymer claims & description via HTTP microdata
+    const browserShellWithoutClaims = `<html><head><meta name="DC.title" content="Purification of nitrate molten salt"></head><body><section itemprop="abstract"><div itemprop="content">Short abstract.</div></section></body></html>`;
+    const supplementConnector = createGooglePatentsConnector({
+      renderDom: async () => ({
+        html: browserShellWithoutClaims,
+        bytes: Buffer.from(browserShellWithoutClaims, "utf8"),
+      }),
+    });
+    const supplementResult = await executeDataRun(
+      detailsRequest({
+        patentId: "CN112574829B",
+        renderMode: "browser",
+        includeDescription: true,
+      }),
+      {
+        registry: createDataRegistry([supplementConnector]),
+        environment: {},
+        fetchImpl: (async () =>
+          new Response(SAMPLE_DETAIL_HTML, {
+            headers: { "content-type": "text/html" },
+          })) as typeof fetch,
+      },
+    );
+    assert.equal(supplementResult.status, "success");
+    assert.equal(supplementResult.summary.pageCount, 2);
+    assert.equal(
+      (supplementResult.data as { patent: { claims: string[]; description: { status: string } } })
+        .patent.claims.length,
+      2,
+    );
+    assert.equal(
+      (supplementResult.data as { patent: { claims: string[]; description: { status: string } } })
+        .patent.description.status,
+      "available",
+    );
+    assert.match(supplementResult.warnings[0] ?? "", /supplemented missing fields/i);
+
+    // 4. Browser renderMode degrades cleanly with a warning if HTTP supplement fails
+    const failedSupplement = await executeDataRun(
+      detailsRequest({
+        patentId: "CN112574829B",
+        renderMode: "browser",
+        includeDescription: true,
+      }),
+      {
+        registry: createDataRegistry([supplementConnector]),
+        environment: {},
+        fetchImpl: (async () => new Response("Unavailable", { status: 503 })) as typeof fetch,
+      },
+    );
+    assert.equal(failedSupplement.status, "success");
+    assert.equal(failedSupplement.summary.pageCount, 1);
+    assert.match(
+      failedSupplement.warnings[0] ?? "",
+      /supplementary public HTML microdata fetch failed/i,
+    );
+
+    // 5. HTTP 503 Google Sorry traffic challenge is classified as rate-limited (never leaks HTML)
+    const sorry503Body =
+      "<html><head><title>Sorry...</title></head><body><h1>We're sorry...</h1><p>your computer or network may be sending automated queries https://support.google.com/websearch/answer/86640</p></body></html>";
+    const challengedHttp = await executeDataRun(
+      detailsRequest({ patentId: "CN112574829B", provider: "web" }),
+      {
+        registry,
+        environment: {},
+        fetchImpl: (async () =>
+          new Response(sorry503Body, {
+            status: 503,
+            headers: { "content-type": "text/html; charset=UTF-8" },
+          })) as typeof fetch,
+      },
+    );
+    assert.equal(challengedHttp.status, "blocked");
+    assert.equal(challengedHttp.errors[0]?.code, "rate-limited");
+    assert.equal(challengedHttp.errors[0]?.userActionRequired, true);
+    assert.equal(challengedHttp.errors[0]?.details?.reasonCode, "provider-traffic-challenge");
+    assert.doesNotMatch(JSON.stringify(challengedHttp), /automated queries|We're sorry/);
+
+    // Non-challenge HTTP 503 stays retryable provider-response-invalid
+    const generic503 = await executeDataRun(
+      detailsRequest({ patentId: "CN112574829B", provider: "web" }),
+      {
+        registry,
+        environment: {},
+        fetchImpl: (async () =>
+          new Response("Backend temporarily overloaded", {
+            status: 503,
+            headers: { "content-type": "text/plain" },
+          })) as typeof fetch,
+      },
+    );
+    assert.equal(generic503.status, "blocked");
+    assert.equal(generic503.errors[0]?.code, "provider-response-invalid");
+    assert.equal(generic503.errors[0]?.retryable, true);
+
+    // 6. Auto fallback to SerpAPI with description_link partial preservation
     const fallbackPartial = await executeDataRun(detailsRequest({ patentId: "CN112574829B" }), {
       registry,
       environment: { SERPAPI_API_KEY: "serp-detail-secret" },

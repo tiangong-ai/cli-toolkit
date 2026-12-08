@@ -494,6 +494,27 @@ function throwHttpStatus(
       },
     });
   }
+  if (
+    response.status === 503 &&
+    isProviderTrafficChallengeHtml(
+      normalizedContentType(response.headers.get("content-type")),
+      bytes,
+    )
+  ) {
+    throw new DataRuntimeError(
+      "rate-limited",
+      "The provider returned an HTTP 503 traffic verification challenge; do not bypass anti-bot checks.",
+      {
+        retryable: false,
+        userActionRequired: true,
+        details: {
+          status: response.status,
+          reasonCode: "provider-traffic-challenge",
+          ...httpAttemptDetails(attempts, "response"),
+        },
+      },
+    );
+  }
   throw new DataRuntimeError(
     "provider-response-invalid",
     "The provider returned an unsuccessful HTTP response.",
@@ -505,6 +526,23 @@ function throwHttpStatus(
         ...(providerReason ? { providerReason } : {}),
       },
     },
+  );
+}
+
+const TRAFFIC_CHALLENGE_PATTERNS = [
+  /computer or network may be sending automated queries/iu,
+  /unusual traffic from your computer network/iu,
+  /our systems have detected unusual traffic/iu,
+  /support\.google\.com\/websearch\/answer\/86640/iu,
+  /id=["']captcha-form["']/iu,
+];
+
+function isProviderTrafficChallengeHtml(contentType: string, bytes: Buffer): boolean {
+  if (contentType !== "text/html" && contentType !== "application/xhtml+xml") return false;
+  const prefix = bytes.subarray(0, 16_384).toString("utf8");
+  if (TRAFFIC_CHALLENGE_PATTERNS.some((pattern) => pattern.test(prefix))) return true;
+  return (
+    /<title\b[^>]*>\s*Sorry\.\.\.\s*<\/title>/iu.test(prefix) && /We're sorry\.\.\./iu.test(prefix)
   );
 }
 

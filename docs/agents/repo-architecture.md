@@ -12,8 +12,8 @@ checkPaths:
   - README.md
   - src/**
   - bin/**
-lastReviewedAt: 2026-12-07
-lastReviewedCommit: 90295e750057370beb230e74933b67706247e22d
+lastReviewedAt: 2026-12-08
+lastReviewedCommit: 7768147fafa6e687effdc3c81d2e04a934393e22
 ---
 
 # Repo Architecture
