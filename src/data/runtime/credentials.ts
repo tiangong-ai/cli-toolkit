@@ -50,6 +50,7 @@ export function injectLogicalCredential(input: {
   endpointId: string;
   headers: Headers;
   path: string;
+  queryParams?: URLSearchParams;
 }): string {
   if (!input.declaration.endpointIds.includes(input.endpointId)) {
     throw new DataRuntimeError(
@@ -81,6 +82,16 @@ export function injectLogicalCredential(input: {
       input.declaration.injection.name,
       `${input.declaration.injection.prefix}${input.value}`,
     );
+    return input.path;
+  }
+  if (input.declaration.injection.kind === "query-param") {
+    if (!input.queryParams) {
+      throw new DataRuntimeError(
+        "internal-error",
+        "Query-parameter credential injection requires a wire query-parameter container.",
+      );
+    }
+    input.queryParams.set(input.declaration.injection.name, input.value);
     return input.path;
   }
   const placeholder = input.declaration.injection.placeholder;

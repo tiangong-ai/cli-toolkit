@@ -357,4 +357,63 @@ describe("bounded data HTTP", () => {
         error instanceof DataRuntimeError && error.code === "provider-response-invalid",
     );
   });
+
+  it("injects a query-param credential without exposing it to the request digest or errors", async () => {
+    const connector = syntheticConnector({ credential: true });
+    connector.credentials[0]!.injection = {
+      kind: "query-param",
+      name: "api_key",
+    };
+    const requested: string[] = [];
+    const run = async (secret: string, status = 200) => {
+      const client = createBoundedHttpClient({
+        capabilityId: connector.capabilityId,
+        endpoints: connector.endpoints,
+        credentials: connector.credentials,
+        environment: { TIANGONG_DATA_TEST_TOKEN: secret },
+        limits: connector.limits,
+        fetchImpl: (async (target) => {
+          requested.push(String(target));
+          if (status !== 200) {
+            return new Response(`{"error":{"reason":"badQueryKey"}}`, {
+              status,
+              headers: { "content-type": "application/json" },
+            });
+          }
+          return new Response('{"items":[]}', {
+            headers: { "content-type": "application/json" },
+          });
+        }) as typeof fetch,
+      });
+      assert.equal(client.hasCredential("api-token"), true);
+      assert.equal(client.hasCredential("missing-token"), false);
+      return client.request({
+        endpointId: "primary",
+        method: "GET",
+        path: "/v1/items",
+        query: { q: "solar" },
+        credentialId: "api-token",
+      });
+    };
+
+    const left = await run("first-query-secret");
+    const right = await run("second-query-secret");
+    assert.deepEqual(requested, [
+      "https://example.test/v1/items?api_key=first-query-secret&q=solar",
+      "https://example.test/v1/items?api_key=second-query-secret&q=solar",
+    ]);
+    assert.equal(left.observation.requestDigest, right.observation.requestDigest);
+    assert.doesNotMatch(JSON.stringify([left.observation, right.observation]), /first|second/);
+
+    await assert.rejects(
+      () => run("leaky-secret-value", 401),
+      (error: unknown) => {
+        assert.ok(error instanceof DataRuntimeError);
+        const machine = toDataMachineError(error, ["leaky-secret-value"]);
+        assert.equal(machine.code, "credential-invalid");
+        assert.doesNotMatch(JSON.stringify(machine), /leaky-secret-value/);
+        return true;
+      },
+    );
+  });
 });

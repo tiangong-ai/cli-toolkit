@@ -45,6 +45,7 @@ export function createBoundedHttpClient(options: BoundedHttpClientOptions): Data
 
   return {
     configuredSecrets: () => [...secrets],
+    hasCredential: (credentialId: string) => resolved.values.has(credentialId),
     request: async (request) => {
       const endpoint = endpoints.get(request.endpointId);
       if (!endpoint) {
@@ -71,6 +72,7 @@ export function createBoundedHttpClient(options: BoundedHttpClientOptions): Data
       const headers = new Headers({ Accept: endpoint.allowedContentTypes.join(", ") });
       let credential: DataCredentialDeclaration | undefined;
       let credentialedPath = request.path;
+      const credentialQueryParams = new URLSearchParams();
       if (request.credentialId) {
         credential = declarations.get(request.credentialId);
         if (!credential) {
@@ -86,12 +88,19 @@ export function createBoundedHttpClient(options: BoundedHttpClientOptions): Data
           endpointId: endpoint.endpointId,
           headers,
           path: request.path,
+          queryParams: credentialQueryParams,
         });
       }
       const target =
         credentialedPath === request.path
-          ? safeTarget
+          ? new URL(safeTarget.href)
           : buildTarget(endpoint, { ...request, path: credentialedPath });
+      let hasCredentialQuery = false;
+      for (const [key, value] of credentialQueryParams.entries()) {
+        target.searchParams.set(key, value);
+        hasCredentialQuery = true;
+      }
+      if (hasCredentialQuery) target.searchParams.sort();
       if (/%7b|%7d/i.test(target.pathname)) {
         throw new DataRuntimeError(
           "endpoint-policy-blocked",

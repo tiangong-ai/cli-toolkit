@@ -17,8 +17,8 @@ checkPaths:
   - .docpact/config.yaml
   - docs/agents/**
   - src/**
-lastReviewedAt: 2026-10-20
-lastReviewedCommit: fee12538aca7bc35f8dfb0da3bbd7d5836a61124
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: 90295e750057370beb230e74933b67706247e22d
 ---
 
 # Tiangong AI CLI Contract
@@ -74,8 +74,9 @@ independent review remains required. Calculation output bounds include observed
 streams and declared-file peaks; they do not establish a scratch-filesystem quota,
 hermetic dependencies or scientific correctness.
 
-The built-in atomic data catalog currently contains 20 independently
-discoverable capabilities, 15 available and 5 suspended, for environmental,
+The built-in atomic data catalog currently contains 21 independently
+discoverable capabilities, 16 available and 5 suspended, for environmental,
+global patent literature (`google-patents.patents`),
 regulatory, news-event, social, video, and water-project data. GDELT DOC,
 Regulations.gov, USBR RISE, and USBR project records remain discoverable for
 diagnosis and future qualification, but cannot execute and are excluded from

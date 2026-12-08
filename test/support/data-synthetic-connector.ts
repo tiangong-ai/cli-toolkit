@@ -132,8 +132,8 @@ export function syntheticConnector(
         summary: "Echo one validated string.",
         description:
           "Validates one non-empty string and returns it unchanged in a closed envelope.",
-        inputSchema: SYNTHETIC_INPUT_SCHEMA,
-        outputSchema: options.outputSchema ?? SYNTHETIC_OUTPUT_SCHEMA,
+        inputSchema: structuredClone(SYNTHETIC_INPUT_SCHEMA),
+        outputSchema: structuredClone(options.outputSchema ?? SYNTHETIC_OUTPUT_SCHEMA),
         ...(options.artifactOutput
           ? { artifactOutput: { kind: "directory" as const, required: true as const } }
           : {}),

@@ -11,6 +11,7 @@ import {
   gdeltGkgConnector,
   gdeltMentionsConnector,
 } from "./connectors/gdelt-file-feeds.js";
+import { googlePatentsConnector } from "./connectors/google-patents-patents.js";
 import { nasaFirmsFireConnector } from "./connectors/nasa-firms-fire.js";
 import { openMeteoAirQualityConnector } from "./connectors/open-meteo-air-quality.js";
 import { openMeteoFloodConnector } from "./connectors/open-meteo-flood.js";
@@ -40,6 +41,7 @@ export const builtInDataRegistry = createDataRegistry([
   gdeltGkgConnector,
   gdeltMentionsConnector,
   gdeltWebNgramsConnector,
+  googlePatentsConnector,
   nasaFirmsFireConnector,
   openMeteoAirQualityConnector,
   openMeteoFloodConnector,

@@ -86,6 +86,10 @@ export interface DataCredentialDeclaration {
     | {
         kind: "path-segment";
         placeholder: `{${string}}`;
+      }
+    | {
+        kind: "query-param";
+        name: string;
       };
 }
 
@@ -355,6 +359,7 @@ export interface DataHttpResponse {
 export interface DataHttpClient {
   request(request: DataHttpRequest): Promise<DataHttpResponse>;
   configuredSecrets(): string[];
+  hasCredential(credentialId: string): boolean;
 }
 
 export interface DataOperationExecutionContext {

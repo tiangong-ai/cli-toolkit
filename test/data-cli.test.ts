@@ -54,6 +54,7 @@ describe("data CLI", () => {
           "gdelt.gkg",
           "gdelt.mentions",
           "gdelt.web-ngrams",
+          "google-patents.patents",
           "nasa-firms.active-fire",
           "open-meteo.air-quality",
           "open-meteo.flood",

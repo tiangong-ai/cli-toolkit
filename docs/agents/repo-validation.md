@@ -18,8 +18,8 @@ checkPaths:
   - scripts/**
   - test/**
   - .github/workflows/**
-lastReviewedAt: 2026-10-20
-lastReviewedCommit: fee12538aca7bc35f8dfb0da3bbd7d5836a61124
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: 90295e750057370beb230e74933b67706247e22d
 ---
 
 # Repo Validation
@@ -117,6 +117,20 @@ per-ID partial isolation, and the non-posting, non-download, and
 non-representative-public-opinion discovery boundaries. The definitions are not
 executable while their production live gates are suspended;
 `test/data-builtins.test.ts` enforces discoverable suspension and pre-network blocking.
+
+`test/data-google-patents-connector.test.ts` proves Google Patents ID/URL
+normalization, web-first local Chromium DOM search (`--headless=new --dump-dom`)
+and HTTP microdata extraction (`google-src-text` removal and nested-paragraph
+parsing), traffic-challenge `rate-limited` blocking without anti-bot bypass,
+automatic bounded fallback to optional `SearchAPI.io` (`Authorization: Bearer`,
+`countries`, `patent_status`/`patent_type`) and `SerpAPI` (redacted `api_key`
+`query-param`, `country`, `status`/`type`, `description_link` partial handling),
+allowlisted `patentimages.storage.googleapis.com` PDF verification (`%PDF-`,
+`%%EOF`, `pdf-lib`), transactional manifest staging, and `--live` doctor checks.
+The Google Patents regression suites cover numbered claims and family records
+from public HTML, explicit empty search results, provider-specific JSON shapes,
+request pacing, and PDF batch completion under page limits and rate limits.
+`test/data-sdk.test.ts` verifies the `@tiangong-ai/cli/data` in-process SDK.
 
 The GDELT DOC and two USBR connector suites likewise retain fixture-level
 contract coverage while their provider live gates are suspended.

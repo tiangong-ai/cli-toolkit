@@ -48,6 +48,10 @@ describe("data package contract", () => {
       "data/connectors/gdelt-file-feeds.schemas.js",
       "data/connectors/gdelt-web-ngrams.js",
       "data/connectors/gdelt-web-ngrams.schemas.js",
+      "data/connectors/google-patents-html.js",
+      "data/connectors/google-patents-patents.js",
+      "data/connectors/google-patents-patents.schemas.js",
+      "data/connectors/google-patents-shared.js",
       "data/connectors/nasa-firms-fire.js",
       "data/connectors/nasa-firms-fire.schemas.js",
       "data/connectors/open-meteo-air-quality.js",
@@ -72,6 +76,8 @@ describe("data package contract", () => {
       "data/connectors/youtube-public-content.schemas.js",
       "data/runtime/csv.js",
       "data/runtime/artifacts.js",
+      "data/sdk.js",
+      "data/sdk.d.ts",
     ];
     for (const modulePath of modules) {
       await access(join(repositoryRoot, "dist", ...modulePath.split("/")));
@@ -95,6 +101,7 @@ describe("data package contract", () => {
         "gdelt.gkg",
         "gdelt.mentions",
         "gdelt.web-ngrams",
+        "google-patents.patents",
         "nasa-firms.active-fire",
         "open-meteo.air-quality",
         "open-meteo.flood",

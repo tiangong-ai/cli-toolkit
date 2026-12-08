@@ -16,8 +16,8 @@ checkPaths:
   - src/data/**
   - src/research/workspace/data-evidence-adapter.ts
   - test/**
-lastReviewedAt: 2026-09-08
-lastReviewedCommit: 79b6b941060e525ebc0b9c5e1f6968e1806c1901
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: 90295e750057370beb230e74933b67706247e22d
 ---
 
 # 原子数据运行时目标架构
@@ -37,7 +37,7 @@ HTTP、认证、分页、重试、缓存或回执实现。Auto Research 复用�
 
 ## 公共命令契约
 
-以下基础命令已经实现并由闭合 Schema 和合同测试冻结；内置 catalog 已注册二十个
+以下基础命令已经实现并由闭合 Schema 和合同测试冻结；内置 catalog 已注册二十一个
 独立可发现 capability：
 
 ```text
@@ -73,10 +73,11 @@ Schema 编译进对应 connector，并由离线 `data describe` 公开。
 
 ```text
 src/data/
-├── builtins.ts                 # 首批内置 connector 的显式注册点
+├── builtins.ts                 # 内置 connector 的显式注册点
 ├── commands.ts                 # data 命令解析和展示投影
 ├── contracts.ts                # 公共 TypeScript 类型与版本常量
 ├── catalog.ts                  # 内置、静态、可排序的 connector registry
+├── sdk.ts                      # 导出 ./data 进程内 TypeScript SDK 封装
 ├── runtime/
 │   ├── execute.ts              # 单次原子调用编排
 │   ├── artifacts.ts            # 显式目录、事务暂存、no-overwrite commit 与回滚
@@ -363,13 +364,15 @@ operation 要求独立 artifact directory，按 file/total-byte/runtime limits �
 任意 URL、redirect 和旧脚本假设的独立 attachment endpoint。文件按不可信 public-submission
 bytes 处理，不做 malware scan、打开、OCR、text extraction、stance、法律或证据判断。
 
-二十个已注册 capability 的默认 static doctor 均完全离线；其中十五个允许执行，五个
+`google-patents.patents`（`download-pdf`、`fetch-details`、`search`）将 Google Patents 能力统一收口为单一“网页主路径优先 + 可选限量 API 兜底”的原子 connector：`search` 默认直接拉起本机 Chrome/Edge/Chromium `--headless=new --dump-dom` 渲染公开检索页（临时 `--user-data-dir` 仅用于避免与桌面浏览器 profile 锁冲突）；`fetch-details` 与 `download-pdf` 默认直接 HTTP GET 公开 `/patent/<ID>/<lang>` 解析 schema.org microdata（平衡标签提取嵌套说明书并剔除 `google-src-text`）与 `citation_pdf_url`，并从精确 `https://patentimages.storage.googleapis.com` 下载后执行 `%PDF-`/`%%EOF` 与 `pdf-lib` 结构校验及事务写盘。默认 `provider="auto"` 下，若遇到无本地浏览器、`/sorry/` 流量验证或公开页缺失，仅当配置了可选 `SEARCHAPI_API_KEY`（`Authorization: Bearer`）或 `SERPAPI_API_KEY`（安全校验后注入脱敏 `api_key` `query-param`）时才自动切换到对应限量网关，未配置时明确阻断（绝不绕过反爬）；显式 `provider="web"` 绝不调用付费 API。同时 `@tiangong-ai/cli/data`（`src/data/sdk.ts`）直接导出进程内调用入口。
+
+二十一个已注册 capability 的默认 static doctor 均完全离线；其中十六个允许执行，五个
 provider live gate 失败的 capability 稳定报告 suspended/blocked：GDELT DOC、两个
 Regulations.gov、USBR RISE 与 USBR project records。这里的允许执行不是生产可用性保证。
 三个 GDELT table capability 共享受限的 ZIP 文件流机制；DOC 与 NGrams 则独立实现，
-均不互相调用 capability 业务入口；其余 connector 也互不导入业务函数。允许执行的
-capability 中十二个无凭证；NASA FIRMS 从 `NASA_FIRMS_MAP_KEY`、OpenAQ 从 `OPENAQ_API_KEY`、
-YouTube 从 `YOUTUBE_API_KEY` 解析逻辑凭证，
+均不互相调用 capability 业务入口，其余 connector 亦不互相导入业务函数。允许执行的
+capability 中十二个完全无凭证，另有 `google-patents.patents` 默认无密钥可用、仅两个兜底网关密钥声明为可选（缺失时 static doctor 报告 `degraded` 且退出码 0）；NASA FIRMS 从 `NASA_FIRMS_MAP_KEY`、OpenAQ 从 `OPENAQ_API_KEY`、
+YouTube 从 `YOUTUBE_API_KEY` 解析必填逻辑凭证，
 缺失时离线报告 blocked。测试 fixture 仅按官方格式和旧 Skill 外部行为重建，不包含复制
 的 live provider 响应或真实凭证。
 
@@ -454,9 +457,10 @@ URL query、header、环境变量值、本地绝对路径和 provider 原始错�
   复制或 fallback 到宿主 provider 环境变量，只把 owner-only workspace credential map 中
   与当前 capability/credential 精确匹配的值映射到本次调用的最小环境。缺失时必须在
   connector 执行和网络请求前返回 `credential-missing`。
-- credential injection 只支持 manifest 声明的受控 header 或完整 path-segment
-  placeholder；endpoint 校验和安全 request digest 使用不含 secret 的逻辑 target，实际
-  注入发生在校验后，输出、回执和错误不得暴露注入后的 URL。
+- credential injection 只支持 manifest 声明的受控 header、完整 path-segment
+  placeholder、受控 `query-param` 或 `google-service-account-bearer`（Node 原生 RS256 JWT 换取短期 Google OAuth2 bearer token 并自动加入脱敏 secret 列表）；endpoint 校验和安全 request digest 使用不含 secret 的逻辑 target，实际
+  注入发生在校验后，输出、回执和错误不得暴露注入后的 URL 或换取的 token。
+- `credentialRequirement` 支持 `"all"`（默认，全部 `required` 凭证缺一不可）与 `"any"`（多选一逻辑凭证，至少满足其一即放行），静态 `doctor` 仅在备选凭证全部缺失时报告 `blocked`。
 - data 命令不得隐式扩大现有 cwd `.env` 自动加载语义。若保留兼容行为，基础契约 PR
   必须逐项声明来源、优先级、文件权限和禁用方式，并加入泄漏回归测试。
 - endpoint 和重定向必须在 connector 的 HTTPS scope 内；IP literal、降级到 HTTP、
@@ -496,9 +500,9 @@ lock、预算、候选/来源准入、永久证据、journal 和 review 规则�
 链，不改变 connector 语义。
 
 当前实现从内置 registry 动态投影每个 `available` operation 为
-`data:<capability-id>:<operation-id>` Research capability；catalog 的二十个 capability/
-二十四个 operation 中，五个 suspended capability 的七个 operation 不进入 Research，
-因此当前投影为十五个 capability/十七个 operation。native discover packet 携带这份摘要 catalog、独立
+`data:<capability-id>:<operation-id>` Research capability；catalog 的二十四个 capability/
+三十二个 operation 中，五个 suspended capability 的七个 operation 不进入 Research，
+因此当前投影为十九个 capability/二十五个 operation。native discover packet 携带这份摘要 catalog、独立
 `data describe` 命令、`research project evidence data run` 命令及只读的
 `research project evidence data read` 续读命令。run 命令在同一进程调用
 `executeDataRun`。这些 packet 参数以 `workspace-cli-relative-argv` 发布，宿主必须交给同一

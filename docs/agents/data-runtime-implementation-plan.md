@@ -18,8 +18,8 @@ checkPaths:
   - src/data/**
   - src/research/workspace/data-evidence-adapter.ts
   - test/**
-lastReviewedAt: 2026-09-08
-lastReviewedCommit: 79b6b941060e525ebc0b9c5e1f6968e1806c1901
+lastReviewedAt: 2026-12-07
+lastReviewedCommit: 90295e750057370beb230e74933b67706247e22d
 ---
 
 # 原子数据运行时实施计划

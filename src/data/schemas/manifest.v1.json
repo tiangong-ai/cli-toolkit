@@ -147,6 +147,15 @@
                   "pattern": "^\\{[a-z][a-z0-9-]*\\}$"
                 }
               }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "name"],
+              "properties": {
+                "kind": { "const": "query-param" },
+                "name": { "type": "string", "minLength": 1 }
+              }
             }
           ]
         }

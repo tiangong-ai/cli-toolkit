@@ -41,6 +41,7 @@ describe("built-in data connectors", () => {
         "gdelt.gkg",
         "gdelt.mentions",
         "gdelt.web-ngrams",
+        "google-patents.patents",
         "nasa-firms.active-fire",
         "open-meteo.air-quality",
         "open-meteo.flood",
@@ -79,6 +80,7 @@ describe("built-in data connectors", () => {
       "gdelt.gkg",
       "gdelt.mentions",
       "gdelt.web-ngrams",
+      "google-patents.patents",
       "nasa-firms.active-fire",
       "open-meteo.air-quality",
       "open-meteo.flood",
@@ -94,14 +96,16 @@ describe("built-in data connectors", () => {
       const description = builtInDataRegistry.describe(capabilityId);
       assert.equal(
         description?.operations.length,
-        [
-          "openaq.air-quality",
-          "regulations-gov.comments",
-          "usbr.rise",
-          "youtube.public-content",
-        ].includes(capabilityId)
-          ? 2
-          : 1,
+        capabilityId === "google-patents.patents"
+          ? 3
+          : [
+                "openaq.air-quality",
+                "regulations-gov.comments",
+                "usbr.rise",
+                "youtube.public-content",
+              ].includes(capabilityId)
+            ? 2
+            : 1,
       );
       const discovery = (
         builtInDataRegistry as unknown as {
@@ -136,6 +140,12 @@ describe("built-in data connectors", () => {
         "youtube.public-content",
       ].includes(capabilityId);
       const suspended = SUSPENDED_CAPABILITY_IDS.has(capabilityId);
+      const expectedStatus =
+        requiresCredential || suspended
+          ? "blocked"
+          : capabilityId === "google-patents.patents"
+            ? "degraded"
+            : "ready";
       assert.equal(exitCode, requiresCredential || suspended ? 3 : 0);
       assert.equal(fetched, false);
       const doctor = JSON.parse(capture.stdout()) as {
@@ -144,7 +154,7 @@ describe("built-in data connectors", () => {
         checks: Array<{ checkId: string; status: string }>;
       };
       assert.equal(doctor.networkAttempted, false);
-      assert.equal(doctor.status, requiresCredential || suspended ? "blocked" : "ready");
+      assert.equal(doctor.status, expectedStatus);
       if (suspended) {
         assert.ok(
           doctor.checks.some(
@@ -170,6 +180,18 @@ describe("built-in data connectors", () => {
         assert.ok(
           doctor.checks.some(
             (check) => check.checkId === "credential:api-key" && check.status === "fail",
+          ),
+        );
+      }
+      if (capabilityId === "google-patents.patents") {
+        assert.ok(
+          doctor.checks.some(
+            (check) => check.checkId === "credential:searchapi-api-key" && check.status === "warn",
+          ),
+        );
+        assert.ok(
+          doctor.checks.some(
+            (check) => check.checkId === "credential:serpapi-api-key" && check.status === "warn",
           ),
         );
       }
@@ -207,6 +229,24 @@ describe("built-in data connectors", () => {
         .describe("youtube.public-content")
         ?.operations.find((operation) => operation.operationId === "fetch-comments")
         ?.features?.includes("youtube.reply-strategy"),
+    );
+    assert.ok(
+      builtInDataRegistry
+        .describe("google-patents.patents")
+        ?.operations.find((operation) => operation.operationId === "search")
+        ?.features?.includes("google-patents.web-primary"),
+    );
+    assert.ok(
+      builtInDataRegistry
+        .describe("google-patents.patents")
+        ?.operations.find((operation) => operation.operationId === "fetch-details")
+        ?.features?.includes("google-patents.description-fetch"),
+    );
+    assert.ok(
+      builtInDataRegistry
+        .describe("google-patents.patents")
+        ?.operations.find((operation) => operation.operationId === "download-pdf")
+        ?.features?.includes("google-patents.pdf-verification"),
     );
   });
 });

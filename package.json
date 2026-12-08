@@ -1,6 +1,6 @@
 {
   "name": "@tiangong-ai/cli",
-  "version": "0.0.64",
+  "version": "0.0.65",
   "description": "Tiangong AI command-line interface.",
   "repository": {
     "type": "git",
@@ -13,6 +13,12 @@
   "type": "module",
   "bin": {
     "tiangong-ai": "bin/tiangong-ai.js"
+  },
+  "exports": {
+    "./data": {
+      "types": "./dist/data/sdk.d.ts",
+      "import": "./dist/data/sdk.js"
+    }
   },
   "files": [
     "bin/",
