@@ -30,11 +30,7 @@ try {
   if (!orchestrator?.runtimeContract || orchestrator.standaloneTestedCliVersion) {
     throw new Error("Auto Research must declare only the workspace-lock runtime contract.");
   }
-  for (const skillId of [
-    "tiangong.kb-sci-search",
-    "tiangong.kb-report-search",
-    "tiangong.kb-patent-search",
-  ]) {
+  for (const skillId of ["tiangong.kb-sci-search", "tiangong.kb-report-search"]) {
     const skill = RESEARCH_SETUP_SKILLS.find((candidate) => candidate.id === skillId);
     if (!skill || !exactStableSemver.test(skill.standaloneTestedCliVersion ?? "")) {
       throw new Error(`${skillId} must declare an exact standalone tested CLI version.`);

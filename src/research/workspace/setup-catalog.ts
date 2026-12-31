@@ -64,12 +64,7 @@ export interface ResearchSetupSkill {
   dependencies: ResearchSetupDependency[];
   license: ResearchSetupLicense;
   conflictGroup: string | null;
-  capabilityKind:
-    | "brave-public-internet"
-    | "tiangong-sci"
-    | "tiangong-report"
-    | "tiangong-patent"
-    | null;
+  capabilityKind: "brave-public-internet" | "tiangong-sci" | "tiangong-report" | null;
   runtimeContract?: {
     mode: "workspace-lock";
     resolverRelativePath: string;
@@ -115,7 +110,7 @@ export const RESEARCH_SETUP_SELECTION_GUIDANCE = {
 } as const;
 
 const BRAVE_COMMIT = "3e088af66eb61f1c207c22b2be0278ca8744d1d1";
-const TIANGONG_SKILLS_COMMIT = "25db71e95c2650ec6279529f236e41fb5ef6cb97";
+const TIANGONG_SKILLS_COMMIT = "975283939f2ff3a5d3d950e3b3b93d6374cea40c";
 const ANTHROPIC_SKILLS_COMMIT = "f17010c9bb483898c1d9c9f42dde2b3a98889434";
 const PPT_MASTER_COMMIT = "4343bd8bfc91e79dfb9680681a378476cc38a280";
 
@@ -418,7 +413,7 @@ export const RESEARCH_SETUP_SKILLS: readonly ResearchSetupSkill[] = [
     skillName: "tiangong-auto-research",
     sourceId: "tiangong-ai-skills",
     sourceRelativePath: "tiangong-auto-research",
-    expectedTreeSha256: "7e3cff04d66e6d4b8b7b7cd3c7d8334a8bfa1ba611114a031db75bc867c184c7",
+    expectedTreeSha256: "0227fe0a791797f7ec0c92749a48ed4638f8390d76679f4a30a63ed9bfeaafc9",
     tier: "orchestrator",
     role: "orchestrator",
     purpose:
@@ -565,7 +560,7 @@ export const RESEARCH_SETUP_SKILLS: readonly ResearchSetupSkill[] = [
     skillName: "tiangong-kb-sci-search",
     sourceId: "tiangong-ai-skills",
     sourceRelativePath: "tiangong-kb-sci-search",
-    expectedTreeSha256: "934f4ce1808b7d9a041a6d7b343b153cd529b77d7a9dd80a83689322bbd9c6c4",
+    expectedTreeSha256: "c349b929b3bb3cde638a446d050bc90e10a2dc7ad08eacf326ff56a1473a27b4",
     tier: "enhanced",
     role: "evidence-capability",
     purpose: "Owner-authorized Tiangong SCI database discovery through a bounded JSON POST broker.",
@@ -586,7 +581,7 @@ export const RESEARCH_SETUP_SKILLS: readonly ResearchSetupSkill[] = [
     skillName: "tiangong-kb-report-search",
     sourceId: "tiangong-ai-skills",
     sourceRelativePath: "tiangong-kb-report-search",
-    expectedTreeSha256: "c2cd1c2e62bede4f0d83c98bb7218422afea6a167c1ee34e21a4161aa1d3bb22",
+    expectedTreeSha256: "47545da88fe88b936616134b05b204f589babda2036efba2177fb81dd5902c75",
     tier: "enhanced",
     role: "evidence-capability",
     purpose:
@@ -604,33 +599,11 @@ export const RESEARCH_SETUP_SKILLS: readonly ResearchSetupSkill[] = [
     userInitiatedOnly: true,
   },
   {
-    id: "tiangong.kb-patent-search",
-    skillName: "tiangong-kb-patent-search",
-    sourceId: "tiangong-ai-skills",
-    sourceRelativePath: "tiangong-kb-patent-search",
-    expectedTreeSha256: "59579e900190cda9b9af75e9d1eb70de1f189da7226513bf6c94149a7aa28cc4",
-    tier: "enhanced",
-    role: "evidence-capability",
-    purpose:
-      "Owner-authorized Tiangong patent database discovery through a bounded JSON POST broker.",
-    recommendedFor: ["patent-landscapes", "prior-art", "owner-whitelisted-database"],
-    defaultSelected: false,
-    credentialIds: ["tiangong.patent.api-key"],
-    settingIds: ["tiangong.patent.endpoint", "tiangong.patent.region"],
-    dependencies: [],
-    license: MIT_TIANGONG,
-    conflictGroup: null,
-    capabilityKind: "tiangong-patent",
-    standaloneTestedCliVersion: "0.0.62",
-    bundled: false,
-    userInitiatedOnly: true,
-  },
-  {
     id: "tiangong.document-granular-decompose",
     skillName: "document-granular-decompose",
     sourceId: "tiangong-ai-skills",
     sourceRelativePath: "document-granular-decompose",
-    expectedTreeSha256: "e7ef2d0fe57582d3d0ce7e847a2165498f91aa13ba35a260f494fc2407d7d07e",
+    expectedTreeSha256: "a22a597f7553821f734912e3d7a1a4d52cb3e618bb57d33ad7c0cdc9876d6bdb",
     tier: "enhanced",
     role: "input-preprocessor",
     purpose: "Hash-bound local-document preprocessing before immutable input admission.",
@@ -827,18 +800,6 @@ export const RESEARCH_SETUP_CREDENTIALS: readonly ResearchSetupCredential[] = [
     liveCheck: "capability",
   },
   {
-    id: "tiangong.patent.api-key",
-    provider: "Tiangong Patent Search",
-    requiredBy: ["tiangong.kb-patent-search"],
-    required: true,
-    defaultEnvironmentName: "TIANGONG_PATENT_APIKEY",
-    storage: "broker",
-    adapterEnvironmentName: null,
-    obtainAt: "Ask the owner of the selected Tiangong patent deployment.",
-    minimumUtf8Bytes: 8,
-    liveCheck: "capability",
-  },
-  {
     id: "tiangong.unstructure.auth-token",
     provider: "Tiangong Unstructure",
     requiredBy: ["tiangong.document-granular-decompose"],
@@ -902,24 +863,6 @@ export const RESEARCH_SETUP_SETTINGS: readonly ResearchSetupSetting[] = [
     validation: "identifier",
   },
   {
-    id: "tiangong.patent.endpoint",
-    label: "Tiangong patent exact endpoint",
-    requiredBy: ["tiangong.kb-patent-search"],
-    required: true,
-    secret: false,
-    defaultValue: "https://qyyqlnwqwgvzxnccnbgm.supabase.co/functions/v1/patent_search",
-    validation: "https-url",
-  },
-  {
-    id: "tiangong.patent.region",
-    label: "Tiangong patent region header",
-    requiredBy: ["tiangong.kb-patent-search"],
-    required: false,
-    secret: false,
-    defaultValue: "us-east-1",
-    validation: "identifier",
-  },
-  {
     id: "tiangong.unstructure.base-url",
     label: "Tiangong Unstructure HTTPS base URL",
     requiredBy: ["tiangong.document-granular-decompose"],
@@ -956,6 +899,18 @@ export const RESEARCH_SETUP_SETTINGS: readonly ResearchSetupSetting[] = [
     validation: "email",
   },
 ] as const;
+
+export const RETIRED_RESEARCH_SETUP_SKILLS: Readonly<
+  Record<
+    string,
+    { readonly settingIds: readonly string[]; readonly credentialIds: readonly string[] }
+  >
+> = {
+  "tiangong.kb-patent-search": {
+    settingIds: ["tiangong.patent.endpoint", "tiangong.patent.region"],
+    credentialIds: ["tiangong.patent.api-key"],
+  },
+};
 
 export function setupSource(sourceId: string): ResearchSetupSource {
   const source = RESEARCH_SETUP_SOURCES.find((candidate) => candidate.id === sourceId);

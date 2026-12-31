@@ -174,23 +174,13 @@ const TIANGONG_DATABASE_SPECS = {
       extK: 0,
     },
   },
-  patent: {
-    label: "patent",
-    catalogId: "first-party.tiangong.kb-patent-search",
-    capabilityId: "database.tiangong.patent-search",
-    credentialId: "tiangong.patent.api-key",
-    sourceTypes: ["patent"],
-    discoveryScope: "database:tiangong-patent",
-    healthBody: {
-      query: "tiangong research connectivity check",
-      topK: 1,
-    },
-  },
 } as const;
 export type TiangongDatabaseKind = keyof typeof TIANGONG_DATABASE_SPECS;
+const RETIRED_SETUP_MANAGED_CATALOG_IDS = ["first-party.tiangong.kb-patent-search"] as const;
 const SETUP_MANAGED_CATALOG_IDS = new Set([
   ...EXTERNAL_SKILL_CATALOG.map((entry) => entry.id),
   ...Object.values(TIANGONG_DATABASE_SPECS).map((entry) => entry.catalogId),
+  ...RETIRED_SETUP_MANAGED_CATALOG_IDS,
 ]);
 
 const EVALUATED_EXTERNAL_SKILLS: readonly EvaluatedExternalSkillEntry[] = [

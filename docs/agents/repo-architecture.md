@@ -389,10 +389,11 @@ of setup state; a cached READY report cannot complete installation.
 The recommended `tiangong-auto-research` tree is an external orchestrator role,
 not an evidence capability. Wizard selection is explicit and project-local by
 default. Evidence defaults to Brave web/news; context and media profiles remain
-subscription-dependent choices. A replacement removes only deselected
-setup-managed declarations/credentials, preserves custom capabilities, and
+subscription-dependent choices. A replacement removes deselected and retired
+setup-managed declarations/credentials (including retired `tiangong.kb-patent-search`
+during managed setup upgrades), preserves custom capabilities, and
 never removes installed Skill directories. The Catalog marks the orchestrator
-with a `workspace-lock` runtime contract and marks direct SCI/report/patent
+with a `workspace-lock` runtime contract and marks direct SCI/report
 wrappers only with their separate `standaloneTestedCliVersion`. Setup verifies
 the bundled resolver and forbids stale exact CLI literals in orchestrator
 instructions before installation.
@@ -422,7 +423,7 @@ broker response screen requires explicit authentication headers, sensitive
 fields, or exact configured secrets; ordinary academic prose containing words
 such as `Basic` or `Bearer` is not an authentication signal without that
 context. The reviewed
-Tiangong SCI, report, and patent adapters are optional, distinct
+Tiangong SCI and report adapters are optional, distinct
 owner-whitelisted databases and cannot satisfy that public-internet gate or
 substitute for one another; arbitrary owner databases still require an explicit
 external definition. Project evidence requirements may bind exact capability

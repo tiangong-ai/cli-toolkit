@@ -126,7 +126,7 @@ describe("research source organization migration", () => {
     const source = setupSource("tiangong-ai-skills");
     assert.equal(source.repository, "tiangong-ai/agent-skills");
     assert.equal(source.locator, canonical);
-    assert.equal(source.immutableRef, "25db71e95c2650ec6279529f236e41fb5ef6cb97");
+    assert.equal(source.immutableRef, "975283939f2ff3a5d3d950e3b3b93d6374cea40c");
   });
 
   it("verifies a legacy installed capability and upgrades its source through configuration", async () => {

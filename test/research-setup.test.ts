@@ -86,22 +86,21 @@ describe("research setup catalog and immutable plans", () => {
       assert.equal(catalog.policy.defaultInstallMode, "copy");
       assert.equal(catalog.policy.floatingUpdates, false);
       assert.deepEqual(catalog.installer, RESEARCH_SETUP_INSTALLER);
-      assert.equal(catalog.entries.length, 18);
+      assert.equal(catalog.entries.length, 17);
       assert.ok(catalog.entries.every((entry) => entry.bundled === false));
       assert.ok(catalog.entries.every((entry) => entry.userInitiatedOnly === true));
       assert.ok(catalog.entries.every((entry) => /^[0-9a-f]{64}$/.test(entry.expectedTreeSha256)));
       assert.ok(catalog.sources.every((source) => /^[0-9a-f]{40}$/.test(source.immutableRef)));
       assert.equal(
         catalog.sources.find((source) => source.id === "tiangong-ai-skills")?.immutableRef,
-        "25db71e95c2650ec6279529f236e41fb5ef6cb97",
+        "975283939f2ff3a5d3d950e3b3b93d6374cea40c",
       );
       assert.equal(
         catalog.entries.find((entry) => entry.id === "tiangong.auto-research")?.expectedTreeSha256,
-        "7e3cff04d66e6d4b8b7b7cd3c7d8334a8bfa1ba611114a031db75bc867c184c7",
+        "0227fe0a791797f7ec0c92749a48ed4638f8390d76679f4a30a63ed9bfeaafc9",
       );
       assert.ok(catalog.roles.evidenceCapabilities.includes("tiangong.kb-sci-search"));
       assert.ok(catalog.roles.evidenceCapabilities.includes("tiangong.kb-report-search"));
-      assert.ok(catalog.roles.evidenceCapabilities.includes("tiangong.kb-patent-search"));
       assert.deepEqual(
         catalog.entries.find((entry) => entry.id === "tiangong.auto-research")?.runtimeContract,
         {
@@ -130,7 +129,7 @@ describe("research setup catalog and immutable plans", () => {
       assert.equal(
         catalog.entries.find((entry) => entry.id === "tiangong.document-granular-decompose")
           ?.expectedTreeSha256,
-        "e7ef2d0fe57582d3d0ce7e847a2165498f91aa13ba35a260f494fc2407d7d07e",
+        "a22a597f7553821f734912e3d7a1a4d52cb3e618bb57d33ad7c0cdc9876d6bdb",
       );
       assert.deepEqual(
         catalog.entries

@@ -1,1 +1,1 @@
-export type ResearchSourceId = "sci" | "report" | "patent" | "esg";
+export type ResearchSourceId = "sci" | "report" | "esg";

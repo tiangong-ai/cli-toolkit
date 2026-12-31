@@ -27,6 +27,7 @@ import {
 } from "../src/research/workspace/setup-catalog.js";
 import {
   applyResearchSetupPlan,
+  checkResearchSetupUpdates,
   createResearchSetupPlan,
   createResearchSetupUpgradePlan,
   inspectResearchSetupStatus,
@@ -34,6 +35,15 @@ import {
   type ApplyResearchSetupOptions,
   type SetupCommandRunner,
 } from "../src/research/workspace/setup.js";
+import {
+  buildCapabilityLock,
+  loadCapabilityDeclarations,
+  verifyCapabilities,
+} from "../src/research/workspace/capabilities.js";
+import {
+  loadCapabilityCredentialMap,
+  setCapabilityCredentialFromEnvironment,
+} from "../src/research/workspace/credentials.js";
 import {
   canonicalJson,
   sha256Text,
@@ -756,6 +766,286 @@ describe("managed setup upgrade generations", () => {
         await f.cleanup();
       }
     });
+
+  it("migrates a prior patent-enabled workspace generation and removes its retired capability and credential", async () => {
+    const f = await fixture();
+    try {
+      const paths = workspacePaths(f.root);
+      const patentSkillPath = join(f.root, ".agents", "skills", "tiangong-kb-patent-search");
+      await mkdir(patentSkillPath, { recursive: true });
+      await writeFile(
+        join(patentSkillPath, "SKILL.md"),
+        "---\nname: tiangong-kb-patent-search\ndescription: Retired patent fixture.\n---\n",
+      );
+      const patentTreeSha256 = await hashRegularTree(patentSkillPath);
+
+      const customSkillPath = join(f.root, "custom-skills", "archive-search");
+      await mkdir(customSkillPath, { recursive: true });
+      await writeFile(
+        join(customSkillPath, "SKILL.md"),
+        "---\nname: archive-search\ndescription: Custom fixture.\n---\n",
+      );
+      const customTreeSha256 = await hashRegularTree(customSkillPath);
+
+      const rawPrior = JSON.parse(await readFile(paths.setupPlan, "utf8")) as Record<
+        string,
+        unknown
+      > & {
+        planSha256: string;
+        selection: { skillIds: string[]; evidenceProfile: string };
+        skills: Array<Record<string, unknown>>;
+        acceptedLicenses: Array<Record<string, unknown>>;
+        settings: Record<string, string>;
+        credentialSources: Array<Record<string, unknown>>;
+      };
+      const priorWithoutHash: Record<string, unknown> = {
+        ...rawPrior,
+        selection: {
+          ...rawPrior.selection,
+          skillIds: [...rawPrior.selection.skillIds, "tiangong.kb-patent-search"].sort(),
+        },
+        skills: [
+          ...rawPrior.skills,
+          {
+            id: "tiangong.kb-patent-search",
+            skillName: "tiangong-kb-patent-search",
+            sourceId: "tiangong-ai-skills",
+            sourceRelativePath: "tiangong-kb-patent-search",
+            expectedTreeSha256: patentTreeSha256,
+            role: "evidence-capability",
+            licenseId: f.skill.license.id,
+          },
+        ],
+        acceptedLicenses: [
+          ...rawPrior.acceptedLicenses,
+          {
+            skillId: "tiangong.kb-patent-search",
+            licenseId: f.skill.license.id,
+            accepted: true,
+          },
+        ],
+        settings: {
+          ...rawPrior.settings,
+          "tiangong.patent.endpoint": "https://database.example.test/functions/v1/patent_search",
+          "tiangong.patent.region": "us-east-1",
+        },
+        credentialSources: [
+          ...rawPrior.credentialSources,
+          {
+            id: "tiangong.patent.api-key",
+            fromEnvironment: "TIANGONG_PATENT_APIKEY",
+            storage: "broker",
+          },
+        ],
+      };
+      delete priorWithoutHash.planSha256;
+      const priorPlanSha256 = sha256Text(canonicalJson(priorWithoutHash));
+      await writeJsonAtomic(paths.setupPlan, { ...priorWithoutHash, planSha256: priorPlanSha256 });
+
+      const priorCapabilities = {
+        schemaVersion: 1 as const,
+        capabilities: [
+          {
+            id: "database.tiangong.patent-search",
+            skillPath: patentSkillPath,
+            source: {
+              type: "git" as const,
+              locator: "https://github.com/tiangong-ai/skills.git",
+              immutableRef: "c".repeat(40),
+              expectedTreeSha256: patentTreeSha256,
+              license: "MIT",
+              catalogId: "first-party.tiangong.kb-patent-search",
+            },
+            requiredForDiscovery: true,
+            permissions: ["project-read", "candidate-write", "brokered-network"],
+            allowedHosts: ["database.example.test"],
+            http: {
+              method: "POST" as const,
+              endpoint: "https://database.example.test/functions/v1/patent_search",
+              accept: "application/json",
+              allowedContentTypes: ["application/json"],
+              maxRequestBytes: 32_768,
+              maxResponseBytes: 262_144,
+              maxItems: 100,
+              staticHeaders: { "x-region": "us-east-1" },
+            },
+            coverage: {
+              dimensions: ["*"],
+              sourceTypes: ["patent"],
+              discoveryScopes: ["database:tiangong-patent"],
+              fullText: true,
+              publicationDates: true,
+            },
+            credentials: [
+              {
+                id: "tiangong.patent.api-key",
+                allowedHosts: ["database.example.test"],
+                headerName: "x-api-key",
+                prefix: "",
+              },
+            ],
+            healthCheck: {
+              method: "POST" as const,
+              url: "https://database.example.test/functions/v1/patent_search",
+              credentialId: "tiangong.patent.api-key",
+              expectedContentTypes: ["application/json"],
+              body: { query: "tiangong research connectivity check", topK: 1 },
+            },
+          },
+          {
+            id: "database.custom.archive",
+            skillPath: customSkillPath,
+            source: {
+              type: "git" as const,
+              locator: "https://github.com/acme/archive-search.git",
+              immutableRef: "d".repeat(40),
+              expectedTreeSha256: customTreeSha256,
+              license: "MIT",
+              catalogId: null,
+            },
+            requiredForDiscovery: true,
+            permissions: ["project-read", "candidate-write", "brokered-network"],
+            allowedHosts: ["archive.example.test"],
+            http: {
+              method: "GET" as const,
+              endpoint: "https://archive.example.test/",
+              accept: "application/json",
+              allowedContentTypes: ["application/json"],
+              maxRequestBytes: 32_768,
+              maxResponseBytes: 262_144,
+              maxItems: 100,
+              staticHeaders: {},
+            },
+            coverage: {
+              dimensions: ["*"],
+              sourceTypes: ["*"],
+              discoveryScopes: ["database:custom-archive"],
+              fullText: true,
+              publicationDates: true,
+            },
+            credentials: [
+              {
+                id: "custom.archive.api-key",
+                allowedHosts: ["archive.example.test"],
+                headerName: "Authorization",
+                prefix: "Bearer ",
+              },
+            ],
+            healthCheck: {
+              method: "GET" as const,
+              url: "https://archive.example.test/health",
+              credentialId: "custom.archive.api-key",
+              expectedContentTypes: ["application/json"],
+              body: null,
+            },
+          },
+        ],
+      };
+      await writeJsonAtomic(paths.capabilityDeclarations, priorCapabilities);
+      await writeJsonAtomic(
+        paths.capabilityLock,
+        await buildCapabilityLock(priorCapabilities),
+        0o444,
+      );
+      const loadedBefore = await loadCapabilityDeclarations(f.root);
+      await setCapabilityCredentialFromEnvironment({
+        root: f.root,
+        capabilities: loadedBefore.capabilities,
+        credentialId: "tiangong.patent.api-key",
+        environmentName: "TIANGONG_PATENT_APIKEY",
+        environment: { TIANGONG_PATENT_APIKEY: "fixture-patent-secret-1234" },
+      });
+      await setCapabilityCredentialFromEnvironment({
+        root: f.root,
+        capabilities: loadedBefore.capabilities,
+        credentialId: "custom.archive.api-key",
+        environmentName: "CUSTOM_ARCHIVE_API_KEY",
+        environment: { CUSTOM_ARCHIVE_API_KEY: "fixture-custom-secret-1234" },
+      });
+
+      const updateCheck = await checkResearchSetupUpdates(f.root);
+      assert.equal(updateCheck.updateAvailable, true);
+      assert.ok(
+        updateCheck.drift.some(
+          (item) => item.skillId === "tiangong.kb-patent-search" && item.status === "removed",
+        ),
+      );
+
+      const candidate = await createResearchSetupUpgradePlan({
+        workspace: f.root,
+        acceptedLicenseIds: [f.skill.license.id],
+        confirmUpgrade: true,
+      });
+      assert.deepEqual(candidate.selection.skillIds, [f.skill.id]);
+      assert.equal("tiangong.patent.endpoint" in candidate.settings, false);
+      assert.equal("tiangong.patent.region" in candidate.settings, false);
+      assert.equal(
+        candidate.credentialSources.some((item) => item.id === "tiangong.patent.api-key"),
+        false,
+      );
+      assert.equal(candidate.upgrade?.parentPlanSha256, priorPlanSha256);
+
+      await applyResearchSetupPlan(candidatePath(f.root, candidate.planSha256), {
+        runner: f.runner,
+        skipDoctor: true,
+      });
+      const activePlan = await loadAndVerifyResearchSetupPlan(paths.setupPlan);
+      assert.deepEqual(activePlan.selection.skillIds, [f.skill.id]);
+
+      const activeCapabilities = await loadCapabilityDeclarations(f.root);
+      assert.deepEqual(
+        activeCapabilities.capabilities.map((capability) => capability.id),
+        ["database.custom.archive"],
+      );
+      assert.equal((await verifyCapabilities(f.root)).status, "verified");
+      const activeCredentials = await loadCapabilityCredentialMap(
+        f.root,
+        activeCapabilities.capabilities,
+      );
+      assert.deepEqual([...activeCredentials.keys()], ["custom.archive.api-key"]);
+      assert.match(await readFile(join(patentSkillPath, "SKILL.md"), "utf8"), /Retired patent/);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("still rejects unknown non-retired Skills in a prior plan during upgrade", async () => {
+    const f = await fixture();
+    try {
+      const paths = workspacePaths(f.root);
+      const rawPrior = JSON.parse(await readFile(paths.setupPlan, "utf8")) as Record<
+        string,
+        unknown
+      > & {
+        planSha256: string;
+        selection: { skillIds: string[]; evidenceProfile: string };
+      };
+      const modified: Record<string, unknown> = {
+        ...rawPrior,
+        selection: {
+          ...rawPrior.selection,
+          skillIds: [...rawPrior.selection.skillIds, "tiangong.nonexistent-skill"].sort(),
+        },
+      };
+      delete modified.planSha256;
+      const modifiedSha = sha256Text(canonicalJson(modified));
+      await writeJsonAtomic(paths.setupPlan, { ...modified, planSha256: modifiedSha });
+
+      await assert.rejects(
+        createResearchSetupUpgradePlan({
+          workspace: f.root,
+          acceptedLicenseIds: [f.skill.license.id],
+          confirmUpgrade: true,
+        }),
+        (error: unknown) =>
+          error instanceof Error &&
+          "code" in error &&
+          (error as { code?: string }).code === "RESEARCH_SETUP_SELECTION_INVALID",
+      );
+    } finally {
+      await f.cleanup();
+    }
+  });
 });
 
 function candidatePath(root: string, hash: string) {

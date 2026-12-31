@@ -871,9 +871,6 @@ function capabilityMinimumAction(capabilityId: string): string {
   if (capabilityId === "database.tiangong.report-search") {
     return "Rerun the setup Wizard, select tiangong.kb-report-search, review its license and exact endpoint, securely configure tiangong.report.api-key, apply the replacement immutable plan, and pass capability live doctor.";
   }
-  if (capabilityId === "database.tiangong.patent-search") {
-    return "Rerun the setup Wizard, select tiangong.kb-patent-search, review its license and exact endpoint, securely configure tiangong.patent.api-key, apply the replacement immutable plan, and pass capability live doctor.";
-  }
   if (capabilityId === "database.tiangong.sci-search") {
     return "Rerun the setup Wizard, select tiangong.kb-sci-search, review its license and exact endpoint, securely configure tiangong.sci.api-key, apply the replacement immutable plan, and pass capability live doctor.";
   }
