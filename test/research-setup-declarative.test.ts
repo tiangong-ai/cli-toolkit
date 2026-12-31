@@ -667,7 +667,6 @@ function defaultCredentialEnvironment(credentialId: string): string {
     "brave.search.api-key": "BRAVE_API_KEY",
     "tiangong.sci.api-key": "TIANGONG_SCI_APIKEY",
     "tiangong.report.api-key": "TIANGONG_REPORT_APIKEY",
-    "tiangong.patent.api-key": "TIANGONG_PATENT_APIKEY",
     "tiangong.unstructure.auth-token": "UNSTRUCTURED_AUTH_TOKEN",
     "semantic-scholar.api-key": "SEMANTIC_SCHOLAR_API_KEY",
   };

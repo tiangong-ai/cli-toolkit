@@ -64,12 +64,7 @@ export interface ResearchSetupSkill {
   dependencies: ResearchSetupDependency[];
   license: ResearchSetupLicense;
   conflictGroup: string | null;
-  capabilityKind:
-    | "brave-public-internet"
-    | "tiangong-sci"
-    | "tiangong-report"
-    | "tiangong-patent"
-    | null;
+  capabilityKind: "brave-public-internet" | "tiangong-sci" | "tiangong-report" | null;
   runtimeContract?: {
     mode: "workspace-lock";
     resolverRelativePath: string;
@@ -604,28 +599,6 @@ export const RESEARCH_SETUP_SKILLS: readonly ResearchSetupSkill[] = [
     userInitiatedOnly: true,
   },
   {
-    id: "tiangong.kb-patent-search",
-    skillName: "tiangong-kb-patent-search",
-    sourceId: "tiangong-ai-skills",
-    sourceRelativePath: "tiangong-kb-patent-search",
-    expectedTreeSha256: "59579e900190cda9b9af75e9d1eb70de1f189da7226513bf6c94149a7aa28cc4",
-    tier: "enhanced",
-    role: "evidence-capability",
-    purpose:
-      "Owner-authorized Tiangong patent database discovery through a bounded JSON POST broker.",
-    recommendedFor: ["patent-landscapes", "prior-art", "owner-whitelisted-database"],
-    defaultSelected: false,
-    credentialIds: ["tiangong.patent.api-key"],
-    settingIds: ["tiangong.patent.endpoint", "tiangong.patent.region"],
-    dependencies: [],
-    license: MIT_TIANGONG,
-    conflictGroup: null,
-    capabilityKind: "tiangong-patent",
-    standaloneTestedCliVersion: "0.0.62",
-    bundled: false,
-    userInitiatedOnly: true,
-  },
-  {
     id: "tiangong.document-granular-decompose",
     skillName: "document-granular-decompose",
     sourceId: "tiangong-ai-skills",
@@ -827,18 +800,6 @@ export const RESEARCH_SETUP_CREDENTIALS: readonly ResearchSetupCredential[] = [
     liveCheck: "capability",
   },
   {
-    id: "tiangong.patent.api-key",
-    provider: "Tiangong Patent Search",
-    requiredBy: ["tiangong.kb-patent-search"],
-    required: true,
-    defaultEnvironmentName: "TIANGONG_PATENT_APIKEY",
-    storage: "broker",
-    adapterEnvironmentName: null,
-    obtainAt: "Ask the owner of the selected Tiangong patent deployment.",
-    minimumUtf8Bytes: 8,
-    liveCheck: "capability",
-  },
-  {
     id: "tiangong.unstructure.auth-token",
     provider: "Tiangong Unstructure",
     requiredBy: ["tiangong.document-granular-decompose"],
@@ -896,24 +857,6 @@ export const RESEARCH_SETUP_SETTINGS: readonly ResearchSetupSetting[] = [
     id: "tiangong.report.region",
     label: "Tiangong report region header",
     requiredBy: ["tiangong.kb-report-search"],
-    required: false,
-    secret: false,
-    defaultValue: "us-east-1",
-    validation: "identifier",
-  },
-  {
-    id: "tiangong.patent.endpoint",
-    label: "Tiangong patent exact endpoint",
-    requiredBy: ["tiangong.kb-patent-search"],
-    required: true,
-    secret: false,
-    defaultValue: "https://qyyqlnwqwgvzxnccnbgm.supabase.co/functions/v1/patent_search",
-    validation: "https-url",
-  },
-  {
-    id: "tiangong.patent.region",
-    label: "Tiangong patent region header",
-    requiredBy: ["tiangong.kb-patent-search"],
     required: false,
     secret: false,
     defaultValue: "us-east-1",

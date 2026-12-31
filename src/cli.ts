@@ -3569,7 +3569,7 @@ Usage:
   tiangong-ai data run <capability-id> <operation-id> --input <path|-> [--json]
   tiangong-ai research workspace init <absolute-path>
   tiangong-ai research run [--workspace <absolute-path>] [--project <project-id>] [--max-parallel 1]
-  tiangong-ai research search --input <request.json>|--query <query> [--sources default|all|sci|report|patent|esg]
+  tiangong-ai research search --input <request.json>|--query <query> [--sources default|all|sci|report|esg]
   tiangong-ai education search --input <request.json>|--query <query> [--sources default|all|course|edu|textbook]
 
 Options:

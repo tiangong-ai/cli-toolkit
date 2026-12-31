@@ -1012,7 +1012,7 @@ op read 'op://Research/Brave/api-key' | \
 The pinned Brave checkout is verified at `skills/<skill-name>` before install.
 An explicitly reviewed replacement plan reconciles the complete setup-managed
 capability set and both owner-only credential stores: deselected Brave, SCI,
-report, or patent declarations and lock records are removed, custom capability
+or report declarations and lock records are removed, custom capability
 declarations are preserved, and installed Skill directories are never deleted
 implicitly.
 Provider-dependent context/media choices never fall back silently; select the
@@ -1026,7 +1026,7 @@ managers may preload one line per logical ID with
 `--credential-stdin <id[,id...]>`; the remaining Wizard questions use the
 controlling terminal.
 
-Optional setup entries have explicit roles. Tiangong SCI, report, and patent
+Optional setup entries have explicit roles. Tiangong SCI and report
 search are distinct owner-whitelisted POST evidence capabilities with separate
 logical credentials and discovery scopes; one cannot substitute for another.
 Document decomposition is an input preprocessor; academic paper download is an
@@ -1649,7 +1649,7 @@ must be exact versions; local references must equal
 tree before a lock can be written. Skill trees reject symlinks and excessive
 file counts/sizes. Project-owned Tiangong Skills are rejected through this
 generic import path; the setup catalog has separate reviewed first-party
-adapters for Tiangong SCI, report, and patent search. Configure/import refuses to rewrite the lock if any
+adapters for Tiangong SCI and report search. Configure/import refuses to rewrite the lock if any
 existing capability has drifted; restore it or explicitly update its source
 identity and expected hash first.
 
@@ -2107,7 +2107,7 @@ establish authorship, hermetic execution or scientific truth.
 
 ## Research Search
 
-Forward research-oriented search requests to SCI, report, patent, and ESG edge
+Forward research-oriented search requests to SCI, report, and ESG edge
 search sources:
 
 ```bash
@@ -2132,14 +2132,14 @@ For quick calls, `--query <text>` builds a minimal body with `query` plus
 optional `--top-k`, `--ext-k`, and `--get-meta`.
 
 `--sources` accepts concrete IDs and presets. `default` expands to `sci`; `all`
-expands to `sci,report,patent,esg`. Use source-specific endpoint or credential
-overrides with `--sci-url`, `--report-url`, `--patent-url`, `--esg-url`,
-`--sci-api-key`, `--report-api-key`, `--patent-api-key`, and `--esg-api-key`.
+expands to `sci,report,esg`. Use source-specific endpoint or credential
+overrides with `--sci-url`, `--report-url`, `--esg-url`,
+`--sci-api-key`, `--report-api-key`, and `--esg-api-key`.
 The equivalent ESG environment variables are `TIANGONG_ESG_SEARCH_URL` and
 `TIANGONG_ESG_APIKEY`. When source URLs are not provided, `--api-base-url` or
 `TIANGONG_AI_API_BASE_URL` may be a Supabase project root, `/functions/v1`, or
 `/rest/v1`; the CLI derives the Functions base URL and appends `sci_search`,
-`report_search`, `patent_search`, or `esg_search`.
+`report_search`, or `esg_search`.
 
 ## Education Search
 

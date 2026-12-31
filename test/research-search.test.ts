@@ -20,11 +20,9 @@ const RESEARCH_OPTIONS = {
   "api-base-url": "string",
   "sci-api-key": "string",
   "report-api-key": "string",
-  "patent-api-key": "string",
   "esg-api-key": "string",
   "sci-url": "string",
   "report-url": "string",
-  "patent-url": "string",
   "esg-url": "string",
   region: "string",
   timeout: "string",
@@ -37,13 +35,15 @@ describe("research search config", () => {
   it("parses research source presets and explicit sources", () => {
     assert.deepEqual(parseResearchSources(undefined), ["sci"]);
     assert.deepEqual(parseResearchSources("default"), ["sci"]);
-    assert.deepEqual(parseResearchSources("all"), ["sci", "report", "patent", "esg"]);
-    assert.deepEqual(parseResearchSources("report,esg,patent,sci,esg"), [
-      "report",
-      "esg",
-      "patent",
-      "sci",
-    ]);
+    assert.deepEqual(parseResearchSources("all"), ["sci", "report", "esg"]);
+    assert.deepEqual(parseResearchSources("report,esg,sci,esg"), ["report", "esg", "sci"]);
+    assert.throws(
+      () => parseResearchSources("patent"),
+      (error) =>
+        error instanceof CliError &&
+        error.code === "RESEARCH_SOURCE_UNSUPPORTED" &&
+        error.exitCode === 2,
+    );
     assert.throws(
       () => parseResearchSources("edu"),
       (error) =>
@@ -63,16 +63,12 @@ describe("research search config", () => {
           "sci-key",
           "--report-api-key",
           "report-key",
-          "--patent-api-key",
-          "patent-key",
           "--esg-api-key",
           "esg-key",
           "--sci-url",
           "https://example.test/sci",
           "--report-url",
           "https://example.test/report",
-          "--patent-url",
-          "https://example.test/patent",
           "--esg-url",
           "https://example.test/esg",
           "--region",
@@ -101,13 +97,6 @@ describe("research search config", () => {
       authStrategy: "apiKey",
       includeRegion: true,
     });
-    assert.deepEqual(config.sources.patent, {
-      url: "https://example.test/patent",
-      apiKey: "patent-key",
-      region: "ap-southeast-1",
-      authStrategy: "apiKey",
-      includeRegion: true,
-    });
     assert.deepEqual(config.sources.esg, {
       url: "https://example.test/esg",
       apiKey: "esg-key",
@@ -122,11 +111,9 @@ describe("research search config", () => {
       TIANGONG_AI_APIKEY: "common-env-key",
       TIANGONG_SCI_APIKEY: "sci-env-key",
       TIANGONG_REPORT_APIKEY: "report-env-key",
-      TIANGONG_PATENT_APIKEY: "patent-env-key",
       TIANGONG_ESG_APIKEY: "esg-env-key",
       TIANGONG_SCI_SEARCH_URL: "https://env.test/sci",
       TIANGONG_REPORT_SEARCH_URL: "https://env.test/report",
-      TIANGONG_PATENT_SEARCH_URL: "https://env.test/patent",
       TIANGONG_ESG_SEARCH_URL: "https://env.test/esg",
       TIANGONG_REGION: "eu-central-1",
       TIANGONG_RESEARCH_TIMEOUT: "33",
@@ -135,11 +122,9 @@ describe("research search config", () => {
     assert.equal(config.timeoutSeconds, 33);
     assert.equal(config.sources.sci.apiKey, "sci-env-key");
     assert.equal(config.sources.report.apiKey, "report-env-key");
-    assert.equal(config.sources.patent.apiKey, "patent-env-key");
     assert.equal(config.sources.esg.apiKey, "esg-env-key");
     assert.equal(config.sources.sci.url, "https://env.test/sci");
     assert.equal(config.sources.report.url, "https://env.test/report");
-    assert.equal(config.sources.patent.url, "https://env.test/patent");
     assert.equal(config.sources.esg.url, "https://env.test/esg");
     assert.equal(config.sources.sci.region, "eu-central-1");
     assert.throws(
@@ -171,10 +156,6 @@ describe("research search config", () => {
     assert.equal(
       fromProject.sources.report.url,
       "https://example.supabase.co/functions/v1/report_search",
-    );
-    assert.equal(
-      fromProject.sources.patent.url,
-      "https://example.supabase.co/functions/v1/patent_search",
     );
     assert.equal(
       fromProject.sources.esg.url,
@@ -275,16 +256,12 @@ describe("research search command", () => {
           "https://example.test/sci_search",
           "--report-url",
           "https://example.test/report_search",
-          "--patent-url",
-          "https://example.test/patent_search",
           "--esg-url",
           "https://example.test/esg_search",
           "--sci-api-key",
           "sci-key",
           "--report-api-key",
           "report-key",
-          "--patent-api-key",
-          "patent-key",
           "--esg-api-key",
           "esg-key",
           "--region",
@@ -318,14 +295,13 @@ describe("research search command", () => {
       assert.equal(payload.dryRun, true);
       assert.deepEqual(
         payload.requests.map((request) => request.source),
-        ["sci", "report", "patent", "esg"],
+        ["sci", "report", "esg"],
       );
       assert.deepEqual(
         payload.requests.map((request) => request.request.url),
         [
           "https://example.test/sci_search",
           "https://example.test/report_search",
-          "https://example.test/patent_search",
           "https://example.test/esg_search",
         ],
       );

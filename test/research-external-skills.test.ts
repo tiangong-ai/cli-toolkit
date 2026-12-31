@@ -190,22 +190,22 @@ describe("external database capability admission and doctor", () => {
     }
   });
 
-  it("configures report and patent as distinct locked database capabilities", async () => {
+  it("configures SCI and report as distinct locked database capabilities", async () => {
     const root = await temporaryDirectory();
     try {
       await initializeResearchWorkspace(root, undefined);
       for (const fixture of [
         {
+          kind: "sci" as const,
+          skillName: "tiangong-kb-sci-search",
+          endpoint: "https://database.example.test/functions/v1/sci_search",
+          catalogId: "first-party.tiangong.kb-sci-search",
+        },
+        {
           kind: "report" as const,
           skillName: "tiangong-kb-report-search",
           endpoint: "https://database.example.test/functions/v1/report_search",
           catalogId: "first-party.tiangong.kb-report-search",
-        },
-        {
-          kind: "patent" as const,
-          skillName: "tiangong-kb-patent-search",
-          endpoint: "https://database.example.test/functions/v1/patent_search",
-          catalogId: "first-party.tiangong.kb-patent-search",
         },
       ]) {
         const skillPath = join(root, "installed-skills", fixture.skillName);
@@ -239,8 +239,8 @@ describe("external database capability admission and doctor", () => {
         }>;
       };
       assert.deepEqual(declarations.capabilities.map((capability) => capability.id).sort(), [
-        "database.tiangong.patent-search",
         "database.tiangong.report-search",
+        "database.tiangong.sci-search",
       ]);
       const report = declarations.capabilities.find(
         (capability) => capability.id === "database.tiangong.report-search",
@@ -255,11 +255,11 @@ describe("external database capability admission and doctor", () => {
         report?.credentials.map((credential) => credential.id),
         ["tiangong.report.api-key"],
       );
-      const patent = declarations.capabilities.find(
-        (capability) => capability.id === "database.tiangong.patent-search",
+      const sci = declarations.capabilities.find(
+        (capability) => capability.id === "database.tiangong.sci-search",
       );
-      assert.deepEqual(patent?.coverage.sourceTypes, ["patent"]);
-      assert.deepEqual(patent?.coverage.discoveryScopes, ["database:tiangong-patent"]);
+      assert.deepEqual(sci?.coverage.sourceTypes, ["academic-paper", "journal-article"]);
+      assert.deepEqual(sci?.coverage.discoveryScopes, ["database:tiangong-sci"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

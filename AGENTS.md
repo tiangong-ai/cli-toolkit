@@ -17,8 +17,8 @@ checkPaths:
   - .docpact/config.yaml
   - docs/agents/**
   - src/**
-lastReviewedAt: 2026-12-08
-lastReviewedCommit: 7768147fafa6e687effdc3c81d2e04a934393e22
+lastReviewedAt: 2026-12-31
+lastReviewedCommit: 0ac83441945a94868498c4a2807a85319e3f4be8
 ---
 
 # Tiangong AI CLI Contract

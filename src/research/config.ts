@@ -11,10 +11,9 @@ import type { ResearchSourceId } from "./types.js";
 
 export const DEFAULT_SCI_SEARCH_ENDPOINT = "sci_search";
 export const DEFAULT_REPORT_SEARCH_ENDPOINT = "report_search";
-export const DEFAULT_PATENT_SEARCH_ENDPOINT = "patent_search";
 export const DEFAULT_ESG_SEARCH_ENDPOINT = "esg_search";
 export const DEFAULT_RESEARCH_SOURCES: ResearchSourceId[] = ["sci"];
-export const ALL_RESEARCH_SOURCES: ResearchSourceId[] = ["sci", "report", "patent", "esg"];
+export const ALL_RESEARCH_SOURCES: ResearchSourceId[] = ["sci", "report", "esg"];
 export const RESEARCH_SEARCH_SOURCES: Record<ResearchSourceId, EdgeSearchSourceSpec> = {
   sci: {
     endpoint: DEFAULT_SCI_SEARCH_ENDPOINT,
@@ -23,11 +22,6 @@ export const RESEARCH_SEARCH_SOURCES: Record<ResearchSourceId, EdgeSearchSourceS
   },
   report: {
     endpoint: DEFAULT_REPORT_SEARCH_ENDPOINT,
-    includeRegion: true,
-    authStrategy: "apiKey",
-  },
-  patent: {
-    endpoint: DEFAULT_PATENT_SEARCH_ENDPOINT,
     includeRegion: true,
     authStrategy: "apiKey",
   },
@@ -96,17 +90,6 @@ export function resolveResearchConfig(
         authStrategy: RESEARCH_SEARCH_SOURCES.report.authStrategy,
         includeRegion: RESEARCH_SEARCH_SOURCES.report.includeRegion,
       },
-      patent: {
-        url:
-          strictString(args, "patent-url") ??
-          firstEnv(env, "TIANGONG_PATENT_SEARCH_URL") ??
-          edgeFunctionUrl(apiBaseUrl, RESEARCH_SEARCH_SOURCES.patent.endpoint),
-        apiKey:
-          strictString(args, "patent-api-key") ?? firstEnv(env, "TIANGONG_PATENT_APIKEY") ?? apiKey,
-        region,
-        authStrategy: RESEARCH_SEARCH_SOURCES.patent.authStrategy,
-        includeRegion: RESEARCH_SEARCH_SOURCES.patent.includeRegion,
-      },
       esg: {
         url:
           strictString(args, "esg-url") ??
@@ -146,7 +129,6 @@ export function parseResearchSources(value: string | undefined): ResearchSourceI
 function parseResearchSource(source: string): ResearchSourceId {
   if (source === "sci") return source;
   if (source === "report") return source;
-  if (source === "patent") return source;
   if (source === "esg") return source;
   throw new CliError(`Unsupported research source: ${source}`, {
     code: "RESEARCH_SOURCE_UNSUPPORTED",

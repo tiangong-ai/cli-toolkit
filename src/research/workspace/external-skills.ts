@@ -174,18 +174,6 @@ const TIANGONG_DATABASE_SPECS = {
       extK: 0,
     },
   },
-  patent: {
-    label: "patent",
-    catalogId: "first-party.tiangong.kb-patent-search",
-    capabilityId: "database.tiangong.patent-search",
-    credentialId: "tiangong.patent.api-key",
-    sourceTypes: ["patent"],
-    discoveryScope: "database:tiangong-patent",
-    healthBody: {
-      query: "tiangong research connectivity check",
-      topK: 1,
-    },
-  },
 } as const;
 export type TiangongDatabaseKind = keyof typeof TIANGONG_DATABASE_SPECS;
 const SETUP_MANAGED_CATALOG_IDS = new Set([

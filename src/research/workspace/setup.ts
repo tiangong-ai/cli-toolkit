@@ -3820,13 +3820,6 @@ async function configureSelectedCapabilities(
       catalogId: "first-party.tiangong.kb-report-search",
       capabilityId: "database.tiangong.report-search",
     },
-    {
-      kind: "patent" as const,
-      skillId: "tiangong.kb-patent-search",
-      settingPrefix: "tiangong.patent",
-      catalogId: "first-party.tiangong.kb-patent-search",
-      capabilityId: "database.tiangong.patent-search",
-    },
   ].filter((entry) => plan.selection.skillIds.includes(entry.skillId));
   const codexRoot =
     hasBraveProfile || tiangongDatabases.length ? plannedTargetRoot(plan, "codex") : null;

@@ -86,7 +86,7 @@ describe("research setup catalog and immutable plans", () => {
       assert.equal(catalog.policy.defaultInstallMode, "copy");
       assert.equal(catalog.policy.floatingUpdates, false);
       assert.deepEqual(catalog.installer, RESEARCH_SETUP_INSTALLER);
-      assert.equal(catalog.entries.length, 18);
+      assert.equal(catalog.entries.length, 17);
       assert.ok(catalog.entries.every((entry) => entry.bundled === false));
       assert.ok(catalog.entries.every((entry) => entry.userInitiatedOnly === true));
       assert.ok(catalog.entries.every((entry) => /^[0-9a-f]{64}$/.test(entry.expectedTreeSha256)));
@@ -101,7 +101,6 @@ describe("research setup catalog and immutable plans", () => {
       );
       assert.ok(catalog.roles.evidenceCapabilities.includes("tiangong.kb-sci-search"));
       assert.ok(catalog.roles.evidenceCapabilities.includes("tiangong.kb-report-search"));
-      assert.ok(catalog.roles.evidenceCapabilities.includes("tiangong.kb-patent-search"));
       assert.deepEqual(
         catalog.entries.find((entry) => entry.id === "tiangong.auto-research")?.runtimeContract,
         {

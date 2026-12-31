@@ -613,7 +613,7 @@ errors, owner-environment credential configuration without disclosure, custom
 database Skill admission, whole-tree locks and staged manifests, static/live
 provider checks, bounded 429 retry, authentication/rate-limit redaction,
 exact endpoint staging and pre-fetch/redirect scope rejection,
-distinct report/patent capability admission, broker-store versus provider-auth
+distinct SCI/report capability admission, broker-store versus provider-auth
 diagnostics, bounded sanitized provider code/detail/request-ID retention,
 source-to-installed-tree binding, refusal to bless drift through lock/configure/import,
 internal-source rejection, invalid-definition errors, sensitive health-URL

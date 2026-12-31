@@ -392,7 +392,7 @@ default. Evidence defaults to Brave web/news; context and media profiles remain
 subscription-dependent choices. A replacement removes only deselected
 setup-managed declarations/credentials, preserves custom capabilities, and
 never removes installed Skill directories. The Catalog marks the orchestrator
-with a `workspace-lock` runtime contract and marks direct SCI/report/patent
+with a `workspace-lock` runtime contract and marks direct SCI/report
 wrappers only with their separate `standaloneTestedCliVersion`. Setup verifies
 the bundled resolver and forbids stale exact CLI literals in orchestrator
 instructions before installation.
@@ -422,7 +422,7 @@ broker response screen requires explicit authentication headers, sensitive
 fields, or exact configured secrets; ordinary academic prose containing words
 such as `Basic` or `Bearer` is not an authentication signal without that
 context. The reviewed
-Tiangong SCI, report, and patent adapters are optional, distinct
+Tiangong SCI and report adapters are optional, distinct
 owner-whitelisted databases and cannot satisfy that public-internet gate or
 substitute for one another; arbitrary owner databases still require an explicit
 external definition. Project evidence requirements may bind exact capability
