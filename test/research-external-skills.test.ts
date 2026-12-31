@@ -7,9 +7,16 @@ import { describe, it } from "node:test";
 import { runCli } from "../src/cli.js";
 import { startCapabilityBroker } from "../src/research/workspace/broker.js";
 import {
+  buildCapabilityLock,
+  loadCapabilityDeclarations,
   lockCapabilities,
   stageLockedCapabilities,
+  verifyCapabilities,
 } from "../src/research/workspace/capabilities.js";
+import {
+  reconcileCapabilityCredentialEnvironment,
+  setCapabilityCredentialFromEnvironment,
+} from "../src/research/workspace/credentials.js";
 import {
   configureExternalSkillProfile,
   configureTiangongDatabaseCapability,
@@ -17,8 +24,13 @@ import {
   doctorExternalCapabilities,
   importExternalCapability,
   inspectExternalSkillCatalog,
+  reconcileSetupManagedCapabilities,
 } from "../src/research/workspace/external-skills.js";
-import { hashRegularTree, workspacePaths } from "../src/research/workspace/storage.js";
+import {
+  hashRegularTree,
+  workspacePaths,
+  writeJsonAtomic,
+} from "../src/research/workspace/storage.js";
 import { initializeResearchWorkspace } from "../src/research/workspace/workspace.js";
 
 describe("external research Skill catalog", () => {
@@ -262,6 +274,145 @@ describe("external database capability admission and doctor", () => {
       assert.deepEqual(sci?.coverage.discoveryScopes, ["database:tiangong-sci"]);
     } finally {
       await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("removes retired first-party patent capability and credential during reconciliation while preserving active and custom capabilities", async () => {
+    const root = await temporaryDirectory();
+    const skillParent = await temporaryDirectory();
+    try {
+      await initializeResearchWorkspace(root, undefined);
+      const sciSkillPath = join(root, "installed-skills", "tiangong-kb-sci-search");
+      await mkdir(sciSkillPath, { recursive: true });
+      await writeFile(
+        join(sciSkillPath, "SKILL.md"),
+        "---\nname: tiangong-kb-sci-search\ndescription: Fixture.\n---\n",
+      );
+      await configureTiangongDatabaseCapability({
+        kind: "sci",
+        workspace: root,
+        skillPath: sciSkillPath,
+        endpoint: "https://database.example.test/functions/v1/sci_search",
+        source: {
+          type: "git",
+          locator: "https://github.com/tiangong-ai/agent-skills.git",
+          immutableRef: "b".repeat(40),
+          expectedTreeSha256: await hashRegularTree(sciSkillPath),
+          license: "MIT",
+          catalogId: "first-party.tiangong.kb-sci-search",
+        },
+      });
+      const definitionPath = await writeDatabaseCapability(root, skillParent);
+      await importExternalCapability({ workspace: root, definitionPath });
+
+      const patentSkillPath = join(root, "installed-skills", "tiangong-kb-patent-search");
+      await mkdir(patentSkillPath, { recursive: true });
+      await writeFile(
+        join(patentSkillPath, "SKILL.md"),
+        "---\nname: tiangong-kb-patent-search\ndescription: Retired patent fixture.\n---\n",
+      );
+      const patentTreeSha256 = await hashRegularTree(patentSkillPath);
+      const existing = await loadCapabilityDeclarations(root);
+      const withRetiredPatent = {
+        schemaVersion: 1 as const,
+        capabilities: [
+          ...existing.capabilities,
+          {
+            id: "database.tiangong.patent-search",
+            skillPath: patentSkillPath,
+            source: {
+              type: "git" as const,
+              locator: "https://github.com/tiangong-ai/skills.git",
+              immutableRef: "c".repeat(40),
+              expectedTreeSha256: patentTreeSha256,
+              license: "MIT",
+              catalogId: "first-party.tiangong.kb-patent-search",
+            },
+            requiredForDiscovery: true,
+            permissions: ["project-read", "candidate-write", "brokered-network"],
+            allowedHosts: ["database.example.test"],
+            http: {
+              method: "POST" as const,
+              endpoint: "https://database.example.test/functions/v1/patent_search",
+              accept: "application/json",
+              allowedContentTypes: ["application/json"],
+              maxRequestBytes: 32_768,
+              maxResponseBytes: 262_144,
+              maxItems: 100,
+              staticHeaders: { "x-region": "us-east-1" },
+            },
+            coverage: {
+              dimensions: ["*"],
+              sourceTypes: ["patent"],
+              discoveryScopes: ["database:tiangong-patent"],
+              fullText: true,
+              publicationDates: true,
+            },
+            credentials: [
+              {
+                id: "tiangong.patent.api-key",
+                allowedHosts: ["database.example.test"],
+                headerName: "x-api-key",
+                prefix: "",
+              },
+            ],
+            healthCheck: {
+              method: "POST" as const,
+              url: "https://database.example.test/functions/v1/patent_search",
+              credentialId: "tiangong.patent.api-key",
+              expectedContentTypes: ["application/json"],
+              body: { query: "tiangong research connectivity check", topK: 1 },
+            },
+          },
+        ],
+      };
+      const paths = workspacePaths(root);
+      await writeJsonAtomic(paths.capabilityDeclarations, withRetiredPatent);
+      const lock = await buildCapabilityLock(withRetiredPatent);
+      await writeJsonAtomic(paths.capabilityLock, lock, 0o444);
+
+      const loadedBefore = await loadCapabilityDeclarations(root);
+      for (const [credentialId, envName, secret] of [
+        ["tiangong.sci.api-key", "TIANGONG_SCI_APIKEY", "fixture-sci-secret-1234"],
+        ["tiangong.patent.api-key", "TIANGONG_PATENT_APIKEY", "fixture-patent-secret-1234"],
+        ["database.acme.api-key", "ACME_DB_API_KEY", "fixture-acme-secret-1234"],
+      ] as const) {
+        await setCapabilityCredentialFromEnvironment({
+          root,
+          capabilities: loadedBefore.capabilities,
+          credentialId,
+          environmentName: envName,
+          environment: { [envName]: secret },
+        });
+      }
+
+      const reconciled = await reconcileSetupManagedCapabilities({
+        workspace: root,
+        selectedCapabilityIds: ["database.tiangong.sci-search"],
+      });
+      assert.deepEqual(reconciled.removedCapabilityIds, ["database.tiangong.patent-search"]);
+      assert.deepEqual(reconciled.preservedCapabilityIds, [
+        "database.acme.search",
+        "database.tiangong.sci-search",
+      ]);
+      assert.equal(reconciled.installedSkillDirectoriesRemoved, false);
+      assert.match(await readFile(join(patentSkillPath, "SKILL.md"), "utf8"), /Retired patent/);
+      assert.equal((await verifyCapabilities(root)).status, "verified");
+
+      const loadedAfter = await loadCapabilityDeclarations(root);
+      const envAfter = await reconcileCapabilityCredentialEnvironment(
+        root,
+        loadedAfter.capabilities,
+      );
+      assert.deepEqual(envAfter.configuredCredentialIds, [
+        "database.acme.api-key",
+        "tiangong.sci.api-key",
+      ]);
+    } finally {
+      await Promise.all([
+        rm(root, { recursive: true, force: true }),
+        rm(skillParent, { recursive: true, force: true }),
+      ]);
     }
   });
 

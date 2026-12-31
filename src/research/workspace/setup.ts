@@ -57,6 +57,7 @@ import {
   RESEARCH_SETUP_SETTINGS,
   RESEARCH_SETUP_SKILLS,
   RESEARCH_SETUP_SOURCES,
+  RETIRED_RESEARCH_SETUP_SKILLS,
   resolveSetupSkills,
   setupSkill,
   setupSource,
@@ -674,7 +675,18 @@ export async function createResearchSetupUpgradePlan(input: {
     });
   }
   const prior = await loadHashVerifiedResearchSetupPlan(workspacePaths(root).setupPlan);
-  const selected = resolveSetupSkills(prior.selection.skillIds);
+  const retiredSkillIds = prior.selection.skillIds.filter((id) =>
+    Object.prototype.hasOwnProperty.call(RETIRED_RESEARCH_SETUP_SKILLS, id),
+  );
+  const retiredSkillSet = new Set(retiredSkillIds);
+  const retiredSettingIds = new Set(
+    retiredSkillIds.flatMap((id) => RETIRED_RESEARCH_SETUP_SKILLS[id]!.settingIds),
+  );
+  const retiredCredentialIds = new Set(
+    retiredSkillIds.flatMap((id) => RETIRED_RESEARCH_SETUP_SKILLS[id]!.credentialIds),
+  );
+  const migratedSkillIds = prior.selection.skillIds.filter((id) => !retiredSkillSet.has(id));
+  const selected = resolveSetupSkills(migratedSkillIds);
   const acceptedLicenseIds = [
     ...new Set([
       ...input.acceptedLicenseIds,
@@ -706,16 +718,20 @@ export async function createResearchSetupUpgradePlan(input: {
     name: prior.workspace.name,
     mode: prior.workspace.mode,
     evidenceProfile: prior.selection.evidenceProfile,
-    skillIds: prior.selection.skillIds.filter(
+    skillIds: migratedSkillIds.filter(
       (id) => !BRAVE_PROFILE_SKILLS[prior.selection.evidenceProfile].includes(id),
     ),
     scope: prior.install.scope,
     agents: prior.install.agents,
     acceptedLicenseIds,
     credentialEnvironment: Object.fromEntries(
-      prior.credentialSources.map((credential) => [credential.id, credential.fromEnvironment]),
+      prior.credentialSources
+        .filter((credential) => !retiredCredentialIds.has(credential.id))
+        .map((credential) => [credential.id, credential.fromEnvironment]),
     ),
-    settings: prior.settings,
+    settings: Object.fromEntries(
+      Object.entries(prior.settings).filter(([id]) => !retiredSettingIds.has(id)),
+    ),
     agentRoutes: {
       producerAgent: currentConfig.producer.agent,
       reviewerAgent: currentConfig.reviewer.agent,
